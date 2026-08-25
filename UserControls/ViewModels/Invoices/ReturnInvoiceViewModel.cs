@@ -139,11 +139,14 @@ namespace UserControls.ViewModels.Invoices
         }
         protected override bool CanApprove(object o)
         {
+            decimal change = InvoicePaid.Change ?? 0;
+            decimal accountsReceivable = InvoicePaid.AccountsReceivable ?? 0;
+            decimal maxDebit = Partner.MaxDebit ?? 0;
             return base.CanApprove(o)
                 && InvoicePaid.IsPaid
-                && InvoicePaid.Change == 0
+                && change == 0
                 && Partner != null
-                && (InvoicePaid.AccountsReceivable ?? 0) >= Partner.Debit - (Partner.MaxDebit ?? 0)
+                && (accountsReceivable == 0 || accountsReceivable >= Partner.Debit - maxDebit)
                 && ApplicationManager.IsInRole(UserRoleEnum.SeniorSeller);
         }
         protected override void OnApprove(object o)
@@ -280,10 +283,10 @@ namespace UserControls.ViewModels.Invoices
             var ecrManager = EcrManager.EcrServer;
             var invoicePaid = new EcrPaid
             {
-                PaidAmount = InvoicePaid.Paid != null ? (double)InvoicePaid.Paid : 0,
-                PaidAmountCard = InvoicePaid.ByCheck != null ? (double)InvoicePaid.ByCheck : 0,
-                PartialAmount = 0,
-                PrePaymentAmount = (double)(InvoicePaid.ReceivedPrepayment ?? 0),
+                PaidAmount = (double?)InvoicePaid.Paid,
+                PaidAmountCard = (double?)InvoicePaid.ByCheck,
+                PartialAmount = (double?)InvoicePaid.Compensation,
+                PrePaymentAmount = (double?)(InvoicePaid.ReceivedPrepayment),
                 UseExtPos = false
             };
             ResponseReceiptModel responceReceiptViewModel = null;
@@ -475,7 +478,7 @@ namespace UserControls.ViewModels.Invoices
         protected override bool IsPaidValid()
         {
             return InvoicePaid.IsPaid &&
-       (InvoicePaid.Change??0) <= (InvoicePaid.Paid ?? 0) &&
+       (InvoicePaid.Change ?? 0) <= (InvoicePaid.Paid ?? 0) &&
        Partner != null
        //&&(InvoicePaid.AccountsReceivable ?? 0) <= (Partner.MaxDebit ?? 0) - Partner.Debit 
        //&&(InvoicePaid.ReceivedPrepayment ?? 0) <= Partner.Credit

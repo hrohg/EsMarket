@@ -71,9 +71,19 @@ namespace ES.Business.Managers
         {
             return TryGetEsMembersFromServer().Select(Convert).ToList();
         }
+        public static List<EsMemberModel> GetEsMembersForUser()
+        {
+            using (var db = GetServerDataContext())
+            {
+                return TryGetMembersByUser(ApplicationManager.ActiveUserId, db).Select(Convert).ToList();
+            }
+        }
         public static List<EsMemberModel> GetMembersByUser(int userId)
         {
-            return TryGetMembersByUser(userId).Select(Convert).ToList();
+            using (var db = GetDataContext())
+            {
+                return TryGetMembersByUser(userId, db).Select(Convert).ToList();
+            }
         }
         public static List<MemberUsersRoles> GetMembersUsersRoles(int userId, int memberId)
         {
@@ -119,22 +129,41 @@ namespace ES.Business.Managers
                 return db.EsMembers.ToList();
             }
         }
-        private static List<EsMembers> TryGetMembersByUser(long userId)
+        private static List<EsMembers> TryGetMembersByUser(long userId, EsStockDbServerEntities db)
         {
-            using (var db = GetDataContext())
+            try
             {
-                try
-                {
-                    var userRoles = db.MemberUsersRoles.Include(s => s.EsMembers).Where(s => s.EsUserId == userId).ToList();
-                    var list = userRoles.GroupBy(s => s.MemberId);
+                List<MemberUsersRoles> userRoles = db.MemberUsersRoles.Include(s => s.EsMembers).Where(s => s.EsUserId == userId).ToList();
+                return TryGetMembersByUser(userRoles);
 
-                    return userRoles.Any() ? userRoles.GroupBy(s => s.MemberId).Select(s => s.First().EsMembers).ToList() : new List<EsMembers>();
-                }
-                catch (Exception ex)
-                {
-                    return null;
-                }
+                //var list = userRoles.GroupBy(s => s.MemberId);
+
+                //return userRoles.Any() ? userRoles.GroupBy(s => s.MemberId).Select(s => s.First().EsMembers).ToList() : new List<EsMembers>();
             }
+            catch (Exception ex)
+            {
+                return null;
+            }
+        }
+        private static List<EsMembers> TryGetMembersByUser(long userId, EsStockDBEntities db)
+        {
+            try
+            {
+                List<MemberUsersRoles> userRoles = db.MemberUsersRoles.Include(s => s.EsMembers).Where(s => s.EsUserId == userId).ToList();
+                return TryGetMembersByUser(userRoles);
+                //var list = userRoles.GroupBy(s => s.MemberId);
+
+                //return userRoles.Any() ? userRoles.GroupBy(s => s.MemberId).Select(s => s.First().EsMembers).ToList() : new List<EsMembers>();
+            }
+            catch (Exception ex)
+            {
+                return null;
+            }
+        }
+        public static List<EsMembers> TryGetMembersByUser(List<MemberUsersRoles> userRoles)
+        {
+            //var list = userRoles.GroupBy(s => s.MemberId);
+            return userRoles.Any() ? userRoles.GroupBy(s => s.MemberId).Select(s => s.First().EsMembers).ToList() : new List<EsMembers>();
         }
         private static List<MemberUsersRoles> TryGetMembersUsersRoles(int userId, int memberId)
         {

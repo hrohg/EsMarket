@@ -5,8 +5,13 @@
                     xmlns:extendedControls="clr-namespace:UserControls.ControlPanel.Controls.ExtendedControls"
                     xmlns:i="http://schemas.microsoft.com/expression/2010/interactivity"
                     xmlns:behaviors="clr-namespace:ES.Common.Behaviors;assembly=ES.Common"
-                    xmlns:managers="clr-namespace:ES.Business.Managers;assembly=ES.Business">
+                    xmlns:controls="clr-namespace:ES.Common.Controls;assembly=ES.Common"
+                    xmlns:managers="clr-namespace:ES.Business.Managers;assembly=ES.Business"
+                    xmlns:converters="clr-namespace:UserControls.Converters"
+                    xmlns:ucbehaviors="clr-namespace:UserControls.Behaviors">
 
+    <converters:DecimalConverter x:Key="ValueConverter"/>
+    
     <DataTemplate DataType="{x:Type invoices:InternalWaybillViewModel}">
         <Grid>
             <Grid.InputBindings>
@@ -79,13 +84,13 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Համար" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Invoice.InvoiceNumber}" Foreground="Blue" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Գրանցված է" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Path=Invoice.CreateDate, StringFormat='dd.MM.yyyy'}" Foreground="Blue" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Հաստատված է" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Invoice.ApproveDate, StringFormat='dd.MM.yyyy'}" Foreground="Blue" VerticalAlignment="Center"/>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Համար" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Invoice.InvoiceNumber}" Foreground="Blue" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Գրանցված է" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Path=Invoice.CreateDate, StringFormat='dd.MM.yyyy'}" Foreground="Blue" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Հաստատված է" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Invoice.ApproveDate, StringFormat='dd.MM.yyyy'}" Foreground="Blue" VerticalAlignment="Center"/>
                                 </Grid>
                             </GroupBox>
                         </Grid>
@@ -140,19 +145,29 @@
                     </Style>
                 </DataGrid.Resources>
                 <DataGrid.InputBindings>
-                        <KeyBinding Key="Delete" Command="{Binding RemoveInvoiceItemsCommand}" CommandParameter="{Binding ElementName=DgInvoiceItems, Path=SelectedItems}"/>
-                    </DataGrid.InputBindings>
-                    <DataGrid.RowStyle>
-                        <Style TargetType="DataGridRow">
-                            <Setter Property="ContextMenu" Value="{DynamicResource DataGridRowContextMenuStyle}"/>
-                        </Style>
-                    </DataGrid.RowStyle>
+                    <KeyBinding Key="Delete" Command="{Binding RemoveInvoiceItemsCommand}" CommandParameter="{Binding ElementName=DgInvoiceItems, Path=SelectedItems}"/>
+                </DataGrid.InputBindings>
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Setter Property="ContextMenu" Value="{DynamicResource DataGridRowContextMenuStyle}"/>
+                    </Style>
+                </DataGrid.RowStyle>
                 <DataGrid.Columns>
                     <DataGridTextColumn IsReadOnly="True" Header=".." Binding="{Binding DisplayOrder}"/>
                     <DataGridTextColumn IsReadOnly="True" Header="Կոդ" Binding="{Binding Code}" />
                     <DataGridTextColumn IsReadOnly="True" Header="Անվանում" Binding="{Binding Description}" />
                     <DataGridTextColumn IsReadOnly="True" Header="Չմ" Binding="{Binding Mu, Mode=OneWay}" />
-                    <DataGridTextColumn IsReadOnly="False" Header="Քանակ" Binding="{Binding Path=Quantity, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:#,#.##}}" CellStyle="{StaticResource CellRightAlign}" />
+                    <DataGridTextColumn IsReadOnly="False" Header="Քանակ" 
+                                        Binding="{Binding Quantity, 
+                                                    Converter={StaticResource ValueConverter}, 
+                                                    UpdateSourceTrigger=LostFocus, 
+                                                    Mode=TwoWay,
+                                                    ValidatesOnExceptions=False,
+                                                    ValidatesOnDataErrors=False,
+                                                    UpdateSourceExceptionFilter={x:Null}}" 
+                                         ucbehaviors:EnterKeyUpdateBehavior.UpdateOnEnter="True"
+                                        CellStyle="{StaticResource CellRightAlign}" 
+                                        />
                     <DataGridTextColumn IsReadOnly="False" Header="Գին" Binding="{Binding Path=Price, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:#,#.##}}" CellStyle="{StaticResource CellRightAlign}" />
                     <DataGridTextColumn IsReadOnly="True" Header="Գումար" Binding="{Binding Path=Amount, StringFormat={}{0:#,#.##}}" CellStyle="{StaticResource CellRightAlign}"/>
                     <DataGridTextColumn IsReadOnly="True" Header="Նշումներ" Binding="{Binding Path=Note}" />
@@ -176,15 +191,25 @@
                     </StackPanel>
                 </Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                    <Menu Margin="3 0" VerticalAlignment="Center" VerticalContentAlignment="Center">
-                        <MenuItem Header="Ապրանքների բեռնում">
-                            <MenuItem Header="Պահեստ" Command="{Binding AddItemsFromStocksCommand}"/>
-                            <MenuItem Header="Ապրանքագիր" Command="{Binding AddItemsFromInvoiceCommand}"/>
-                        </MenuItem>
+
+
+                    <Button Style="{DynamicResource SaveButtonStyle}"
+                        Command="{Binding SaveInvoiceCommand}"
+                        ToolTip="Հիշել Ctrl+S"/>
+                    <Button Style="{DynamicResource ApproveButtonStyle}"
+                        Command="{Binding ApproveInvoiceAndCloseCommand}"
+                        CommandParameter="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type TabControl}}}"
+                        ToolTip="Հաստատել (Փակել) Ctrl+F5"
+                        Margin="3 0"/>
+                    <Menu>
                         <MenuItem Header="...">
                             <MenuItem.Icon>
-                                <Image Height="16" Width="16" Source="pack://application:,,,/Shared;component/Images/Invoice.ico"/>
+                                <Image Height="16" Width="16" Source="pack://application:,,,/Shared;component/Images/Invoice.ico" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                             </MenuItem.Icon>
+                            <MenuItem Header="Ապրանքների բեռնում">
+                                <MenuItem Header="Պահեստ" Command="{Binding AddItemsFromStocksCommand}"/>
+                                <MenuItem Header="Ապրանքագիր" Command="{Binding AddItemsFromInvoiceCommand}"/>
+                            </MenuItem>
                             <MenuItem Header="Հիշել Ctrl+S" Command="{Binding SaveInvoiceCommand}"/>
                             <MenuItem Header="Հաստատել" Command="{Binding ApproveInvoiceCommand}"/>
                             <MenuItem Header="Հաստատել Ctrl+Shift+A" Command="{Binding ApproveInvoiceAndCloseCommand}" CommandParameter="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type TabControl}}}"/>
@@ -192,18 +217,14 @@
                             <MenuItem Header="Տպել Ctrl+P" Command="{Binding PrintInvoiceCommand}"  CommandParameter="{x:Static filter:PrintModeEnum.Normal}"/>
                             <Separator/>
                             <MenuItem Header="Ներմուծել" Command="{Binding ImportInvoiceCommand}"/>
-                            <MenuItem Header="Արտահանել" Command="{Binding ExportInvoiceCommand}" CommandParameter="{x:Static filter:ExportImportEnum.Excel}"/>
+                            <MenuItem Header="Արտահանել">
+                                <MenuItem Header="Բեռնագիր" Command="{Binding ExportInvoiceCommand}" CommandParameter="{x:Static filter:ExportImportEnum.AccDocXml}" ToolTip="Ապրանքների տեղափոխման հաշիվ"/>
+                                <MenuItem Header="Արտահանել (Excel)" Command="{Binding ExportInvoiceCommand}" CommandParameter="{x:Static filter:ExportImportEnum.Excel}"/>
+                            </MenuItem>
                             <Separator/>
                             <MenuItem Header="Մաքրել" Command="{Binding CleanInvoiceIemsCommand}"/>
                         </MenuItem>
                     </Menu>
-                    <Button Content="Հիշել" Width="80"
-                        Command="{Binding SaveInvoiceCommand}"
-                        ToolTip="Հիշել Ctrl+S"/>
-                    <Button Content="Հաստատել" Width="80"
-                        Command="{Binding ApproveInvoiceAndCloseCommand}"
-                        CommandParameter="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type TabControl}}}"
-                        ToolTip="Հաստատել (Փակել) Ctrl+F5"/>
                 </StackPanel>
             </StackPanel>
         </Grid>

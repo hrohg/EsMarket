@@ -34,7 +34,7 @@
 
     <DataTemplate DataType="{x:Type vmDoc:DocumentViewModelBase}">
         <Grid>
-            <ContentPresenter />
+            <ContentPresenter Content="{Binding}" />
             <controls:WaitingCover Visibility="Visible" />
         </Grid>
     </DataTemplate>

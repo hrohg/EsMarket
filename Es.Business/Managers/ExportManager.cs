@@ -4,6 +4,7 @@ using System.IO;
 using ES.Business.Models;
 using ES.Common;
 using ES.Common.Managers;
+using ES.DataAccess.Models;
 using Microsoft.Win32;
 using ProductModel = ES.Data.Models.Products.ProductModel;
 
@@ -163,6 +164,11 @@ namespace ES.Business.Managers
                 return false;
             }
 
+        }
+
+        internal static void ExportToXml(List<object> obj, string filePath)
+        {
+            
         }
     }
 }

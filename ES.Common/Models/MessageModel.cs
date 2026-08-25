@@ -38,7 +38,7 @@ namespace ES.Common.Models
                         return MessageBoxImage.Information;
                     case MessageTypeEnum.Success:
                         return MessageBoxImage.Information;
-                    case MessageTypeEnum.Error:                        
+                    case MessageTypeEnum.Error:
                         return MessageBoxImage.Error;
                     case MessageTypeEnum.Warning:
                         return MessageBoxImage.Warning;
@@ -87,7 +87,7 @@ namespace ES.Common.Models
             Message = message;
             MessageType = type;
         }
-        public MessageModel(string message, MessageTypeEnum type)
+        public MessageModel(string message, MessageTypeEnum type = MessageTypeEnum.Information)
             : this(DateTime.Now, message, type)
         {
         }

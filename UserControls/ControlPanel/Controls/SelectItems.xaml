@@ -13,7 +13,13 @@
                 <Button VerticalAlignment="Top" Grid.Row="0" HorizontalAlignment="Right" Background="Transparent" BorderBrush="Transparent" Click="BtnSearch_Click" IsTabStop="False">
                     <Image Height="20" Width="20" Source="pack://application:,,,/Shared;component/Images/Search.png"></Image>
                 </Button>
-        <ListView Name="LvItems" Grid.Row="1" VerticalAlignment="Stretch" MouseDoubleClick="LvItems_MouseDoubleClick" KeyDown="LvItems_KeyDown"/>
+        <ListView Name="LvItems" Grid.Row="1" VerticalAlignment="Stretch" KeyDown="LvItems_KeyDown">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <EventSetter Event="MouseDoubleClick" Handler="LvItems_MouseDoubleClick"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+        </ListView>
             <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="5">
                 <Button Margin="1" Width="80" Content="Ընտրել" Click="BtnAccept_Click"/>
                 <Button Margin="1" Width="80" Content="Թողնել" Click="BtnCancel_Click"></Button>

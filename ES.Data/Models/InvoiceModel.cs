@@ -189,6 +189,7 @@ namespace ES.Data.Models
 
         public void Reload(InvoiceModel invoice, int memberId)
         {
+
             Id = invoice.Id;
             InvoiceTypeId = invoice.InvoiceTypeId;
             InvoiceNumber = invoice.InvoiceNumber;

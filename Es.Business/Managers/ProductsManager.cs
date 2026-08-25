@@ -191,7 +191,7 @@ namespace ES.Business.Managers
             product.IsEnabled = item.IsEnabled;
 
             //Additional data
-            product.TypeOfTaxes = item.TypeOfTaxes;
+            product.TypeOfTaxesValue = item.TypeOfTaxesValue;
         }
         public List<ProductModel> Convert(List<Products> items)
         {
@@ -231,7 +231,7 @@ namespace ES.Business.Managers
                 //_products.Add(exItem.Id, exItem);
 
                 //Additional data
-                exItem.TypeOfTaxes = item.ProductsAdditionalData != null && item.ProductsAdditionalData.TypeOfTaxes != null ? (TypeOfTaxes)item.ProductsAdditionalData.TypeOfTaxes : default(TypeOfTaxes);
+                exItem.TypeOfTaxesValue = item.ProductsAdditionalData != null && item.ProductsAdditionalData.TypeOfTaxes != null ? (short)item.ProductsAdditionalData.TypeOfTaxes : (short)0;
                 return exItem;
             }
             catch (Exception ex)
@@ -270,7 +270,7 @@ namespace ES.Business.Managers
             //_products.Add(exItem.Id, exItem);
 
             var typeOfTaxes = item.ProductsAdditionalData;
-            exItem.TypeOfTaxes = typeOfTaxes != null && typeOfTaxes.TypeOfTaxes != null ? (TypeOfTaxes)typeOfTaxes.TypeOfTaxes : default(TypeOfTaxes);
+            exItem.TypeOfTaxesValue = typeOfTaxes != null && typeOfTaxes.TypeOfTaxes != null ? (short)typeOfTaxes.TypeOfTaxes : (short)0;
 
             return exItem;
         }
@@ -329,11 +329,11 @@ namespace ES.Business.Managers
                 exItem.LastModifiedDate = item.LastModifiedDate;
                 // todo
                 //exItem.ProductCategories = Convert(item.ProductCategories);
-                exItem.ProductKeys = Convert(item.ProductKeys.ToList());
+                exItem.ProductKeys = ConvertProductKeys(item);
                 //_products.Add(exItem.Id, exItem);
 
                 //Additional data
-                exItem.TypeOfTaxes = item.ProductsAdditionalData != null && item.ProductsAdditionalData.TypeOfTaxes != null ? (TypeOfTaxes)item.ProductsAdditionalData.TypeOfTaxes : default(TypeOfTaxes);
+                exItem.TypeOfTaxesValue = item.ProductsAdditionalData != null && item.ProductsAdditionalData.TypeOfTaxes != null ? (short)item.ProductsAdditionalData.TypeOfTaxes : (short)0;
                 return exItem;
             }
             catch (Exception ex)
@@ -342,7 +342,57 @@ namespace ES.Business.Managers
                 return null;
             }
         }
+        public static ProductModel CreateProductModel(Products item)
+        {
+            try
+            {
+                if (item == null) return null;
+                var exItem = new ProductModel(item.EsMemberId, item.LastModifierId, item.IsEnable);
+                exItem.Id = item.Id;
+                exItem.Code = item.Code;
+                exItem.Barcode = item.Barcode;
+                exItem.HcdCs = item.HCDCS;
+                exItem.Description = item.Description;
+                exItem.MeasureUnit = CashManager.Instance.MeasureOfUnits.SingleOrDefault(m => m.Id == item.MeasureOfUnitsId);
+                exItem.Note = item.Note;
+                exItem.CostPrice = item.CostPrice;
+                exItem.OldPrice = item.OldPrice;
+                exItem.Price = item.Price;
+                exItem.Discount = item.Discount;
+                exItem.DealerPrice = item.DealerPrice;
+                exItem.DealerDiscount = item.DealerDiscount;
+                exItem.MinQuantity = item.MinQuantity;
+                exItem.ExpiryDays = item.ExpiryDays;
+                exItem.IsEnabled = item.IsEnable;
+                exItem.BrandId = item.BrandId;
+                //exItem.Brand = item.Brand;
+                exItem.EsMemberId = item.EsMemberId;
+                //exItem.EsMember = item.EsMember;
+                exItem.LastModifierId = item.LastModifierId;
+                exItem.LastModifiedDate = item.LastModifiedDate;
+                // todo
+                //exItem.ProductCategories = Convert(item.ProductCategories);
+                exItem.ProductKeys = ConvertProductKeys(item);
+                //_products.Add(exItem.Id, exItem);
 
+                //Additional data
+                //exItem.TypeOfTaxes = item.ProductsAdditionalData != null && item.ProductsAdditionalData.TypeOfTaxes != null ? (TypeOfTaxes)item.ProductsAdditionalData.TypeOfTaxes : default(TypeOfTaxes);
+                return exItem;
+            }
+            catch (Exception ex)
+            {
+                MessageManager.OnMessage(ex.Message, MessageTypeEnum.Warning);
+                return null;
+            }
+        }
+        private static List<ProductKeysModel> ConvertProductKeys(Products item)
+        {
+            try
+            {
+                return Convert(item.ProductKeys.ToList());
+            }
+            catch { return new List<ProductKeysModel>(); }
+        }
         public static List<ProductOrderModelBase> GetProductItemsByPartners(List<Guid> partnerIds)
         {
             //var reports = new List<IInvoiceReport>();
@@ -504,7 +554,18 @@ namespace ES.Business.Managers
         public static List<ProductModel> GetProductsByCodeOrBarcode(string code)
         {
             var products = TryGetProductsByCodeOrBarcode(code);
-            return products != null ? products.Select(Convert).ToList() : new List<ProductModel>();
+            if (products != null && products.Count > 0)
+            {
+                try
+                {
+                    return products.Select(Convert).ToList();
+                }
+                catch (Exception)
+                {
+                    return new List<ProductModel>();
+                }
+            }
+            return code.StartsWith("0") ? GetProductsByCodeOrBarcode(code.TrimStart('0')) : new List<ProductModel>();
         }
         public static ProductModel GetProduct(Guid id)
         {
@@ -580,8 +641,8 @@ namespace ES.Business.Managers
             var exProduct = Convert(product);
             var productAdditionalData = new ProductsAdditionalData { ProductId = product.Id };
             productAdditionalData.TypeOfTaxes = product.TypeOfTaxes > 0 ? (short)product.TypeOfTaxes : (short?)null;
-
-            return Convert(TryEditProduct(exProduct, productAdditionalData));
+            exProduct.ProductsAdditionalData = productAdditionalData;
+            return Convert(TryEditProduct(exProduct));
         }
         public static bool EditProducts(List<ProductModel> products)
         {
@@ -602,6 +663,10 @@ namespace ES.Business.Managers
         public static decimal GetProductItemQuantity(Guid? productId, List<short> fromStocks)
         {
             return TryGetProductItemCount(productId, fromStocks);
+        }
+        public static decimal? GetProductItemQuantity(Guid? productId)
+        {
+            return TryGetProductItemCount(productId);
         }
         public static decimal GetProductItemCount(Guid? productId, int memberId)
         {
@@ -1002,6 +1067,24 @@ namespace ES.Business.Managers
                 }
             }
         }
+        private static decimal? TryGetProductItemCount(Guid? productId)
+        {
+            if (!productId.HasValue) return 0;
+            var memberId = ApplicationManager.MemberId;
+            using (var db = GetDataContext())
+            {
+                try
+                {
+                    var items = db.ProductItems.Where(s => s.MemberId == memberId && s.Quantity > 0 && s.ProductId == productId.Value).ToList();
+                    var value = items.Sum(s => s.Quantity);
+                    return value;
+                }
+                catch (Exception ex)
+                {
+                    return null;
+                }
+            }
+        }
         private static List<ProductsByStockModel> TryGetProductsQuantity()
         {
             using (var db = GetDataContext())
@@ -1040,7 +1123,8 @@ namespace ES.Business.Managers
             {
                 try
                 {
-                    return db.ProductItems.Where(s => s.StockId != null && stockIds.Contains((short)s.StockId) && s.ProductId == productId && s.MemberId == memberId).Sum(s => s.Quantity);
+                    var productItems = db.ProductItems.Where(s => s.StockId != null && stockIds.Contains((short)s.StockId) && s.ProductId == productId && s.MemberId == memberId).ToList();
+                    return productItems.Sum(s => s.Quantity);
                 }
                 catch (Exception)
                 {
@@ -1113,6 +1197,7 @@ namespace ES.Business.Managers
                 try
                 {
                     return db.Products
+                        .AsNoTracking()
                         .Include(s => s.ProductCategories)
                         .Include(s => s.ProductKeys)
                         .Include(s => s.ProductsAdditionalData)
@@ -1450,7 +1535,7 @@ namespace ES.Business.Managers
                 }
             }
         }
-        private static Products TryEditProduct(Products item, ProductsAdditionalData productAdditionalData)
+        private static Products TryEditProduct(Products item)
         {
             if (item == null) return null;
             try
@@ -1520,19 +1605,18 @@ namespace ES.Business.Managers
                         if (item.Id == Guid.Empty) item.Id = Guid.NewGuid();
                         db.Products.Add(item);
                     }
-                    if (productAdditionalData != null)
+                    if (item.ProductsAdditionalData != null)
                     {
 
                         if (exItem != null && exItem.ProductsAdditionalData != null)
                         {
-                            exItem.ProductsAdditionalData.TypeOfTaxes = productAdditionalData.TypeOfTaxes;
+                            exItem.ProductsAdditionalData.TypeOfTaxes = item.ProductsAdditionalData.TypeOfTaxes;                           
                         }
                         else
                         {
-                            if (productAdditionalData.ProductId == item.Id && productAdditionalData.TypeOfTaxes > 0)
+                            if (item.ProductsAdditionalData.ProductId == item.Id && item.ProductsAdditionalData.TypeOfTaxes > 0)
                             {
-                                db.ProductsAdditionalData.Add(productAdditionalData);
-                                item.ProductsAdditionalData = productAdditionalData;
+                                db.ProductsAdditionalData.Add(item.ProductsAdditionalData);                                
                             }
                         }
                     }
@@ -2337,8 +2421,7 @@ namespace ES.Business.Managers
                     var productsLogs = db.LogForProducts
                                          .Where(s => s.MemberId == ApplicationManager.Member.Id
                                                    && (!startDate.HasValue || startDate <= s.Date)
-                                                   && s.IsEmpty && s.ProductId == pId)
-                                         .OrderByDescending(s => s.Date).ToList();
+                                                   && s.IsEmpty && s.ProductId == pId).ToList();
 
                     if (!productsLogs.Any())
                     {
@@ -2346,10 +2429,11 @@ namespace ES.Business.Managers
                     }
                     else if (productsLogs.Any(s => s.Action == (short)ModificationTypeEnum.Added || s.Action == (short)ModificationTypeEnum.ReCreated))
                     {
-                        return productsLogs.Last(s => s.Action == (short)ModificationTypeEnum.Added || s.Action == (short)ModificationTypeEnum.ReCreated).Date;
+                        return productsLogs.OrderByDescending(s => s.Date).Last(s => s.Action == (short)ModificationTypeEnum.Added || s.Action == (short)ModificationTypeEnum.ReCreated).Date;
                     }
                     else
                     {
+                        productsLogs = productsLogs.OrderByDescending(s => s.Date).ToList();
                         DateTime dateTime = productsLogs[0].Date;
                         for (int i = 0; i < productsLogs.Count - 1; i++)
                         {

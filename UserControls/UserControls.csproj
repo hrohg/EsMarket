@@ -111,6 +111,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Behaviors\BindableSelectedItemBehavior.cs" />
+    <Compile Include="Behaviors\EnterKeyUpdateBehavior.cs" />
     <Compile Include="Controls\PriceTagViewControl.xaml.cs">
       <DependentUpon>PriceTagViewControl.xaml</DependentUpon>
     </Compile>
@@ -122,13 +123,18 @@
     <Compile Include="Converters\InvoiceItemToStringConverter.cs" />
     <Compile Include="Converters\RowIndexValueConverter.cs" />
     <Compile Include="Converters\StringToBoolConverter.cs" />
+    <Compile Include="Converters\ValueConverters.cs" />
     <Compile Include="Enumerations\ToolsEnum.cs" />
     <Compile Include="Enumerations\ViewEnums.cs" />
+    <Compile Include="Extensions\AutoScrollTextBoxBehavior.cs" />
+    <Compile Include="Extensions\ListViewExtension.cs" />
+    <Compile Include="Extensions\ScrollSyncBehavior.cs" />
     <Compile Include="Helpers\AccountingActionManager.cs" />
     <Compile Include="Helpers\BrowseFolderDialog.cs" />
     <Compile Include="Helpers\Converters.cs" />
     <Compile Include="Helpers\InvoicesHelpers.cs" />
     <Compile Include="Helpers\PriceTicketManager.cs" />
+    <Compile Include="Helpers\VisualTreeHelper.cs" />
     <Compile Include="Interfaces\IShellViewModel.cs" />
     <Compile Include="Interfaces\ITableViewModel.cs" />
     <Compile Include="Managers\CashDeskManager.cs" />
@@ -201,6 +207,7 @@
     <Compile Include="Interfaces\ITabItem.cs" />
     <Compile Include="PriceTicketControl\ViewModels\PriceTicketLargePriceVewModel.cs" />
     <Compile Include="PriceTicketControl\ViewModels\PriceTicketViewModelBase.cs" />
+    <Compile Include="ViewModels\Invoices\InvoicePaidViewModel.cs" />
     <Compile Include="ViewModels\Invoices\OutputOrderViewModel.cs" />
     <Compile Include="ViewModels\Invoices\ReturnInvoiceViewModel.cs" />
     <Compile Include="ViewModels\Managers\ManageCashDesksViewModel.cs" />

@@ -1,7 +1,6 @@
 ﻿using ES.Common.ViewModels.Base;
 using System;
 using System.ComponentModel;
-using System.Security.Cryptography;
 
 namespace ES.Data.Models
 {
@@ -9,7 +8,6 @@ namespace ES.Data.Models
     {
         #region Properties
         private const string PaidProperty = "Paid";
-        private const string ByCheckProperty = "ByCheck";
         private const string ReceivedPrepaymentProperty = "ReceivedPrepayment";
         private const string AccountsReceivableProperty = "AccountsReceivable";
         #endregion
@@ -24,6 +22,7 @@ namespace ES.Data.Models
         private Guid? _cashDeskId;
         private Guid? _cashDeskForTicketId;
         private Guid? _partnerId;
+        private decimal? compensation;
 
         #endregion
 
@@ -63,7 +62,8 @@ namespace ES.Data.Models
                 }
                 if (_byCheck == value) { return; }
                 _byCheck = value;
-                OnPropertyChanged(ByCheckProperty);
+
+                RaisePropertyChanged(() => ByCheck);
                 RaisePropertyChanged(() => Change);
             }
         }
@@ -107,7 +107,7 @@ namespace ES.Data.Models
             {
                 if (!Paid.HasValue) return null;
                 var paid = Paid ?? 0;
-                var paidCashless = (ByCheck ?? 0) + (ReceivedPrepayment ?? 0) + (AccountsReceivable ?? 0);
+                var paidCashless = (ByCheck ?? 0) + (ReceivedPrepayment ?? 0) + (AccountsReceivable ?? 0) + (Compensation ?? 0);
                 var total = Total ?? 0;
                 var prepayment = Prepayment ?? 0;
                 bool isPaidValid = paidCashless - prepayment <= total && (prepayment == 0 || ReceivedPrepayment == 0) && (paid + paidCashless >= prepayment + total);
@@ -141,6 +141,21 @@ namespace ES.Data.Models
 
         //public bool UseDiscountBond { get { return DiscountBond > 0; } }
 
+        /// <summary>
+        /// Փոխհատուցում
+        /// </summary>
+        public bool HasCompensation { get { return Compensation.HasValue && Compensation.Value > 0; } }
+        public decimal? Compensation
+        {
+            get => compensation;
+            set
+            {
+                compensation = value;
+                RaisePropertyChanged(() => Compensation);
+                RaisePropertyChanged(() => Change);
+            }
+        }
+        public string CompensationDescription { get; set; }
         #endregion
 
         #region Public methods
@@ -148,7 +163,7 @@ namespace ES.Data.Models
         {
             get
             {
-                return (Paid ?? 0) + (ByCheck ?? 0) + (ReceivedPrepayment ?? 0) + (AccountsReceivable ?? 0) - (Change ?? 0) - (Prepayment ?? 0) == (Total ?? 0);
+                return (Paid ?? 0) + (ByCheck ?? 0) + (ReceivedPrepayment ?? 0) + (AccountsReceivable ?? 0) + (Compensation ?? 0) - (Change ?? 0) - (Prepayment ?? 0) == (Total ?? 0);
             }
         }
 

@@ -10,10 +10,13 @@
                     xmlns:extendedControls="clr-namespace:UserControls.ControlPanel.Controls.ExtendedControls"
                     xmlns:converters="clr-namespace:UserControls.Converters"
                     xmlns:models="clr-namespace:ES.Data.Models;assembly=ES.Data"
-                    xmlns:managers="clr-namespace:ES.Business.Managers;assembly=ES.Business">
+                    xmlns:managers="clr-namespace:ES.Business.Managers;assembly=ES.Business"
+                    xmlns:ucbehaviors="clr-namespace:UserControls.Behaviors">
 
     <converters:InverseBooleanConverter x:Key="InverseBooleanConverter" />
     <converters:StringToBoolConverter x:Key="StringToBoolConverter" />
+    <converters:DecimalConverter x:Key="ValueConverter"/>
+
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
 
     <Style x:Key="ThumbStyle" TargetType="{x:Type Thumb}" BasedOn="{StaticResource {x:Type Thumb}}">
@@ -364,7 +367,16 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
                         <DataGridTextColumn IsReadOnly="True" Header="Չմ" Binding="{Binding Mu, Mode=OneWay}" />
-                        <DataGridTextColumn IsReadOnly="False" Header="Քանակ" Binding="{Binding Path=Quantity, UpdateSourceTrigger=PropertyChanged, TargetNullValue='', StringFormat={}{0:#,0.##}}" CellStyle="{StaticResource CellRightAlign}" />
+                        <DataGridTextColumn IsReadOnly="False" Header="Քանակ" 
+                                           Binding="{Binding Quantity, 
+                                                        Converter={StaticResource ValueConverter}, 
+                                                        UpdateSourceTrigger=LostFocus, 
+                                                        Mode=TwoWay,
+                                                        ValidatesOnExceptions=False,
+                                                        ValidatesOnDataErrors=False,
+                                                        UpdateSourceExceptionFilter={x:Null}}" 
+                                            ucbehaviors:EnterKeyUpdateBehavior.UpdateOnEnter="True"
+                                            CellStyle="{StaticResource CellRightAlign}" />
                         <DataGridTextColumn IsReadOnly="False" Header="Գնման գին" Binding="{Binding Path=Price, UpdateSourceTrigger=PropertyChanged, TargetNullValue='', StringFormat={}{0:#,0.##}}" CellStyle="{StaticResource CellRightAlign}" />
                         <DataGridTextColumn IsReadOnly="False" Header="Վաճառք" Binding="{Binding Path=Product.Price, Mode=OneWay, StringFormat={}{0:#,0.##}}" CellStyle="{StaticResource CellRightAlign}" />
                         <DataGridTextColumn IsReadOnly="False" Header="Տոկոս" Binding="{Binding Path=Percentage, Mode=OneWay, StringFormat={}{0:#,0.##}}" CellStyle="{StaticResource CellRightAlign}" />

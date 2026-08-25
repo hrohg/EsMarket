@@ -114,6 +114,7 @@ namespace ES.Common.Managers
             _filePath = filePath;
             _fileName = fileName;
         }
+
         #region Public Methods
         public string GetElementInnerText(string element)
         {
@@ -1018,6 +1019,45 @@ namespace ES.Common.Managers
             // Return the object
             return file;
         }
+
+        // Method to serialize List<string> to an XML file
+        public static void SerializeListToXmlFile(List<string> list, string filePath)
+        {
+            try
+            {
+                XmlSerializer serializer = new XmlSerializer(typeof(List<string>));
+                using (StreamWriter writer = new StreamWriter(filePath))
+                {
+                    serializer.Serialize(writer, list);
+                }
+                //MessageManager.OnMessage("Data successfully serialized to XML file.");
+            }
+            catch (Exception ex)
+            {
+                MessageManager.OnMessage($"An error occurred during XML serialization: {ex.Message}");
+            }
+        }
+
+        // Method to deserialize List<string> from an XML file
+        public static List<string> DeserializeListFromXmlFile(string filePath)
+        {
+            try
+            {
+                XmlSerializer serializer = new XmlSerializer(typeof(List<string>));
+                using (StreamReader reader = new StreamReader(filePath))
+                {
+                    List<string> list = (List<string>)serializer.Deserialize(reader);
+                    //MessageManager.OnMessage("Data successfully deserialized from XML file.");
+                    return list;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageManager.OnMessage($"An error occurred during XML deserialization: {ex.Message}");
+                return new List<string>();
+            }
+        }
+
         #endregion
     }
 
@@ -1076,7 +1116,6 @@ namespace ES.Common.Managers
         public const string EcrSettings = "EcrSettings";
         #endregion
     }
-
 
     public class XmlHelper
     {
@@ -1152,6 +1191,5 @@ namespace ES.Common.Managers
         //    return JsonConvert.SerializeObject(toSerialize);
         //}
     }
-
-
+    
 }

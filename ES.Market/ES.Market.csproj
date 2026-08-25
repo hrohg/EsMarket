@@ -139,6 +139,7 @@
     <Compile Include="Controls\UctrlSettings.xaml.cs">
       <DependentUpon>UctrlSettings.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Managers\MainMenuItemsManager.cs" />
     <Compile Include="ViewModels\AvalonDockLayoutViewModel.cs" />
     <Compile Include="ViewModels\ShellViewModel.cs" />
     <Compile Include="Views\PackingListUctrl.xaml.cs">
@@ -261,10 +262,6 @@
       <Project>{4BC4D97D-BF4C-4290-B6C5-87927F9C72FD}</Project>
       <Name>AccountingTools</Name>
     </ProjectReference>
-    <ProjectReference Include="..\DatabaseManagement\DatabaseManagement.csproj">
-      <Project>{e126dbac-9a65-4663-ac38-c1dbbd6063fc}</Project>
-      <Name>DatabaseManagement</Name>
-    </ProjectReference>
     <ProjectReference Include="..\Es.Business\ES.Business.csproj">
       <Project>{43ced733-9e89-4270-b5ab-893846f9826d}</Project>
       <Name>ES.Business</Name>
@@ -311,9 +308,9 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="Factories\" />
     <Folder Include="Helpers\" />
     <Folder Include="Interfaces\" />
-    <Folder Include="Managers\" />
     <Folder Include="Models\" />
     <Folder Include="Resources\Images\" />
     <Folder Include="Users\ViewModels\" />

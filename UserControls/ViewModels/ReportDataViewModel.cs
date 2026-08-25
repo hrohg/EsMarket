@@ -416,8 +416,8 @@ namespace UserControls.ViewModels
                 case ViewInvoicesEnum.ByDetiles:
                     break;
                 case ViewInvoicesEnum.ByStock:
-                    stocks = GetStocks();
-                    reports = new List<IInvoiceReport>(UpdateByStock(stocks, DteIntermediate));
+                    //stocks = GetStocks();
+                    //reports = new List<IInvoiceReport>(UpdateByStock(stocks, DteIntermediate));
                     break;
                 case ViewInvoicesEnum.ByProvider:
                 case ViewInvoicesEnum.ByPartner:
@@ -456,6 +456,7 @@ namespace UserControls.ViewModels
                             Partner = s.Invoice.ProviderName,
                             Invoice = s.Invoice.InvoiceNumber,
                             Date = s.Invoice.CreateDate,
+                            Product= s.Product,
                             Code = s.Code,
                             Description = s.Description,
                             Mu = s.Mu,
@@ -612,6 +613,7 @@ namespace UserControls.ViewModels
                                              .Select(s => new EsGoodInfo
                                              {
                                                  Code = s.First().Code,
+                                                 HcdCs = s.First().Product?.HcdCs,
                                                  Description = s.First().Description,
                                                  Unit = s.First().Mu,
                                                  Quantity = s.Sum(t => t.Quantity),
@@ -621,13 +623,18 @@ namespace UserControls.ViewModels
 
                     var invoice = new EsMarketInvoice
                     {
-                        InvoiceInfo = new InvoiceInfo { Type = EsMarket.SharedData.Enums.InvoiceTypeEnum.Sale },
+                        InvoiceInfo = new InvoiceInfo { Type = EsMarket.SharedData.Enums.InvoiceTypeEnum.Sale, DealType = ApplicationManager.Settings.Branch.DealTypeId },
                         SupplierInfo = new EsMarketPartner
                         {
                             Name = ApplicationManager.Settings.Branch.Name,
                             Address = ApplicationManager.Settings.Branch.Address,
                             Tin = ApplicationManager.Settings.Branch.Tin,
-                            SupplyAddress = ApplicationManager.Settings.Branch.SupplyAddress
+                            SupplyAddress = ApplicationManager.Settings.Branch.SupplyAddress,
+                            BankAccount = new BankAccount
+                            {
+                                BankName = ApplicationManager.Settings.Branch.BankAccount != null ? ApplicationManager.Settings.Branch.BankAccount.BankName : string.Empty,
+                                BankAccountNumber = ApplicationManager.Settings.Branch.BankAccount != null ? ApplicationManager.Settings.Branch.BankAccount.BankAccountNumber : string.Empty
+                            }
                         },
                         DeliveryInfo = new DeliveryInfo
                         {

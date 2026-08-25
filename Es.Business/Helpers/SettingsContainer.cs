@@ -259,8 +259,10 @@ namespace ES.Business.Helpers
         public BranchModel BranchSettings { get; set; }
 
         #endregion Branch settings
-                
+
         #region Server settings
+        [XmlIgnore]
+        public bool HasServerData { get { return ServerSettings != null && !string.IsNullOrEmpty(ServerSettings.BackupDir); } }
         public ServerSettings ServerSettings { get; set; }
         #endregion Server settings
 

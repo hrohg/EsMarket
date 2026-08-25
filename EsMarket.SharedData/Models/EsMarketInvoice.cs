@@ -70,6 +70,7 @@ namespace EsMarket.SharedData.Models
     {
         public string DeliveryDate { get; set; }
         public int Procedure { get; set; }
+        public bool AdjustmentAccount { get; set; } = false;
         public GeneralInfo()
         {
             DeliveryDate = DateTime.Now.ToString("yyyy-MM-ddK");
@@ -87,7 +88,7 @@ namespace EsMarket.SharedData.Models
     {
         public string TIN { get; set; }
         public string Name { get; set; }
-        public string Address { get; set; }
+        public string Address { get; set; }        
         public BankAccount BankAccount { get; set; }
     }
     public class SupplierInfo
@@ -97,10 +98,10 @@ namespace EsMarket.SharedData.Models
     }
     public class BuyerInfo
     {
+        public string VATNumber { get; set; }
         public Taxpayer Taxpayer { get; set; }
         public string DeliveryMethod { get; set; }
         public string DeliveryLocation { get; set; }
-
     }
 
     public class Good
@@ -110,6 +111,7 @@ namespace EsMarket.SharedData.Models
         public string Amount { get; set; }
         public string PricePerUnit { get; set; }
         public string Price { get; set; }
+        public string DealType { get; set; } = "SPECIAL_TAX_SYSTEM";
         public string TotalPrice { get; set; }
     }
 }

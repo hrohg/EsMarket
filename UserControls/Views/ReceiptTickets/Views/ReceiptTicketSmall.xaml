@@ -165,11 +165,11 @@
                             <TextBlock Text="{Binding ResponseReceipt.Tin}"  Style="{StaticResource TextBlockStyle}"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="ՍՀ։ " Style="{StaticResource HeaderTextBlockStyle}"/>
+                            <TextBlock Text="ԳՀ։ " Style="{StaticResource HeaderTextBlockStyle}"/>
                             <TextBlock Text="{Binding ResponseReceipt.Crn}"  Style="{StaticResource TextBlockStyle}"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="ԳՀ։ " Style="{StaticResource HeaderTextBlockStyle}"/>
+                            <TextBlock Text="ՍՀ։ " Style="{StaticResource HeaderTextBlockStyle}"/>
                             <TextBlock Text="{Binding ResponseReceipt.Sn}"  Style="{StaticResource TextBlockStyle}"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
@@ -310,11 +310,17 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <StackPanel Orientation="Horizontal" Visibility="{Binding HasEmark, Converter={StaticResource Bool2VisibilityConverter}}">
-                <TextBlock Text="Հսկիչ նշանի քանակ: " Style="{StaticResource HeaderTextBlockStyle}"/>
-                <TextBlock Text="{Binding EmarkCount}" Style="{StaticResource TextBlockStyle}"/>
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Visibility="{Binding HasEmark, Converter={StaticResource Bool2VisibilityConverter}}">
+                    <TextBlock Text="Հսկիչ նշանի քանակ: " Style="{StaticResource HeaderTextBlockStyle}"/>
+                    <TextBlock Text="{Binding EmarkCount}" Style="{StaticResource TextBlockStyle}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Visibility="{Binding HasEmark, Converter={StaticResource Bool2VisibilityConverter}}">
+                    <TextBlock Text="Ստուգիչ կոդ: " Style="{StaticResource HeaderTextBlockStyle}"/>
+                    <TextBlock Text="{Binding ResponseReceipt.VerificationNumber}" Style="{StaticResource TextBlockStyle}"/>
+                </StackPanel>
                 <TextBlock Text="(Ֆ)" Margin="3 0"/>
+
             </StackPanel>
 
         </StackPanel>
@@ -336,6 +342,7 @@
                     <RowDefinition />
                     <RowDefinition />
                     <RowDefinition />
+                    <RowDefinition />
                 </Grid.RowDefinitions>
                 <TextBlock Grid.Column="0" Grid.Row="0" Text="Ընդամենը։" HorizontalAlignment="Right"  Style="{StaticResource HeaderTextBlockStyle}"/>
                 <TextBlock Grid.Column="1" Grid.Row="0" Text="{Binding Invoice.Total, StringFormat={}{0:#,0}}" HorizontalAlignment="Right" Style="{StaticResource TextBlockStyle}"/>
@@ -349,10 +356,12 @@
                 <TextBlock Grid.Column="1" Grid.Row="4" Text="{Binding InvoicePaid.AccountsReceivable, StringFormat={}{0:#,0}}" HorizontalAlignment="Right"  Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=IsAccountsReceivable}" Style="{StaticResource TextBlockStyle}"/>
                 <TextBlock Grid.Column="0" Grid.Row="5" Text="Դեբիտորական պարտք։" HorizontalAlignment="Right"  Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=IsReceivedPrepayment}"  Style="{StaticResource HeaderTextBlockStyle}"/>
                 <TextBlock Grid.Column="1" Grid.Row="5" Text="{Binding InvoicePaid.ReceivedPrepayment, StringFormat={}{0:#,0}}" HorizontalAlignment="Right"  Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=IsReceivedPrepayment}"  Style="{StaticResource TextBlockStyle}"/>
-                <TextBlock Grid.Column="0" Grid.Row="6" Text="Մանր։" HorizontalAlignment="Right"  Style="{StaticResource HeaderTextBlockStyle}"/>
-                <TextBlock Grid.Column="1" Grid.Row="6" Text="{Binding InvoicePaid.Change, StringFormat={}{0:#,0}}" HorizontalAlignment="Right" Style="{StaticResource TextBlockStyle}"/>
-                <TextBlock Grid.Column="0" Grid.Row="7" Text="Կուտակում։" HorizontalAlignment="Right" Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=IsPrepayment}" Style="{StaticResource HeaderTextBlockStyle}"/>
-                <TextBlock Grid.Column="1" Grid.Row="7" Text="{Binding InvoicePaid.ReceivedPrepayment, StringFormat={}{0:#,0}}" HorizontalAlignment="Right" Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=IsPrepayment}"  Style="{StaticResource TextBlockStyle}"/>
+                <TextBlock Grid.Column="0" Grid.Row="6" Text="Փոխհատուցում։" HorizontalAlignment="Right"  Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=HasCompensation}"  Style="{StaticResource HeaderTextBlockStyle}"/>
+                <TextBlock Grid.Column="1" Grid.Row="6" Text="{Binding InvoicePaid.Compensation, StringFormat={}{0:#,0}}" HorizontalAlignment="Right"  Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=HasCompensation}"  Style="{StaticResource TextBlockStyle}"/>
+                <TextBlock Grid.Column="0" Grid.Row="7" Text="Մանր։" HorizontalAlignment="Right"  Style="{StaticResource HeaderTextBlockStyle}"/>
+                <TextBlock Grid.Column="1" Grid.Row="7" Text="{Binding InvoicePaid.Change, StringFormat={}{0:#,0}}" HorizontalAlignment="Right" Style="{StaticResource TextBlockStyle}"/>
+                <TextBlock Grid.Column="0" Grid.Row="8" Text="Կուտակում։" HorizontalAlignment="Right" Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=IsPrepayment}" Style="{StaticResource HeaderTextBlockStyle}"/>
+                <TextBlock Grid.Column="1" Grid.Row="8" Text="{Binding InvoicePaid.ReceivedPrepayment, StringFormat={}{0:#,0}}" HorizontalAlignment="Right" Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=IsPrepayment}"  Style="{StaticResource TextBlockStyle}"/>
             </Grid>
 
             <Separator/>
@@ -366,6 +375,7 @@
                 <TextBlock Text="{Binding ResponseReceipt.Fiscal}"  Style="{StaticResource TextBlockStyle}"/>
             </StackPanel>
             <TextBlock Text="{Binding PrizeDescription}" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding InvoicePaid.CompensationDescription}"  Style="{StaticResource TextBlockStyle}" Visibility="{Binding Converter={StaticResource Bool2VisibilityConverter}, Path=InvoicePaid.HasCompensation}"/>
 
             <Separator/>
             <TextBlock Text="{Binding Footer}" HorizontalAlignment="Stretch" TextAlignment="Center" FontSize="9" FontWeight="Bold" TextWrapping="Wrap" AllowDrop="True"/>

@@ -70,6 +70,9 @@
     <Reference Include="TaxService.Converter">
       <HintPath>..\Bin\TaxService.Converter.dll</HintPath>
     </Reference>
+    <Reference Include="TaxService.Manager">
+      <HintPath>..\Bin\TaxService.Manager.dll</HintPath>
+    </Reference>
     <Reference Include="WindowsBase" />
   </ItemGroup>
   <ItemGroup>
@@ -88,6 +91,7 @@
     <Compile Include="Helpers\BarCodeGenerator.cs" />
     <Compile Include="Helpers\BaseClasses.cs" />
     <Compile Include="Helpers\BaseManager.cs" />
+    <Compile Include="Helpers\DatabaseBackupScheduler.cs" />
     <Compile Include="Helpers\EditManager.cs" />
     <Compile Include="Helpers\EnumHelper.cs" />
     <Compile Include="Helpers\ESLSettingsManager.cs" />
@@ -98,6 +102,7 @@
       <DependentUpon>SelectItemsByCheck.xaml</DependentUpon>
     </Compile>
     <Compile Include="Helpers\SettingsContainer.cs" />
+    <Compile Include="Helpers\VirtualKeySimulator.cs" />
     <Compile Include="Managers\AccountingRecordsManager.cs" />
     <Compile Include="Managers\AnalyzeManager.cs" />
     <Compile Include="Managers\ApplicationManager.cs" />

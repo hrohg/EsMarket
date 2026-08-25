@@ -19,13 +19,16 @@ namespace UIHelper.Managers
             return new Tuple<DateTime, DateTime>(vm.StartDate, vm.EndDate);
         }
 
-        public static DateTime? GetDate(DateTime? date = null)
+        public static DateTime? GetDate(DateTime? date = null, string title = null, string message = null)
         {
             var vm = new SelectDataIntermediateViewModel(date);
+            if (!string.IsNullOrEmpty(message)) vm.StartDateTooltip = message;
+
             var window = new SelectWindow(vm);
+            if (!string.IsNullOrEmpty(title)) window.Title = title;
             //DispatcherWrapper.Instance.Invoke(DispatcherPriority.Send, () =>
             //{
-                window.ShowDialog();
+            window.ShowDialog();
             //});
             if (window.DialogResult == null || !(bool)window.DialogResult)
             {
@@ -35,7 +38,7 @@ namespace UIHelper.Managers
         }
 
         public static Tuple<DateTime, DateTime> GetDateIntermediate(DateTime? startDate, DateTime? endDate)
-        {            
+        {
             var vm = new SelectDataIntermediateViewModel(startDate, endDate);
             var window = new SelectWindow(vm);
             window.ShowDialog();

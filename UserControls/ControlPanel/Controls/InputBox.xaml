@@ -11,9 +11,9 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>  
             </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" Name="txtDescription" Width="Auto" Margin="10"/>
-            <TextBox Grid.Row="1" Name="TxtImput" Width="100"/>
-            <Button Grid.Row="2" Content="Հաստատել" Width="80" Margin="10" VerticalAlignment="Bottom" Click="Button_Click"/>
+            <TextBlock Grid.Row="0" x:Name="txtDescription" Width="Auto" Margin="10"/>
+            <TextBox Grid.Row="1" x:Name="TxtImput" TextAlignment="Center" VerticalContentAlignment="Center" MinWidth="100" MaxWidth="200" TextChanged="OnTextChaged"/>
+            <Button Grid.Row="2" x:Name="ApproveButton" Content="Հաստատել" Width="80" Margin="10" VerticalAlignment="Bottom" Click="Button_Click"/>
         </Grid>
     </Grid>
 </Window>

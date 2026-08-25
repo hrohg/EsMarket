@@ -73,7 +73,7 @@ D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\Accoun
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\EntityFramework.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\EsMarket.SharedData.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\CashReg.dll
-D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\TaxService.Converter.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\TaxService.Manager.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\HG.Tools.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\Xceed.Wpf.AvalonDock.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\System.Windows.Interactivity.dll

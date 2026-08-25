@@ -84,27 +84,38 @@ namespace UserControls.ViewModels
         }
         private void OnSendErrorReport(object o)
         {
-            var assembly = Assembly.GetEntryAssembly();
-            string version = null;
-            if (assembly != null)
+            try
             {
-                version = assembly.GetName().Version.ToString();
+                var assembly = Assembly.GetEntryAssembly();
+                string version = null;
+                if (assembly != null)
+                {
+                    version = assembly.GetName().Version.ToString();
+                }
+
+                string company = Reporter != null ? Reporter.Company : string.Empty;
+                string user = Reporter != null ? Reporter.User : string.Empty;
+                string exceptionDetiles = _ex != null ? _ex.ToString() : string.Empty;
+                
+                var reporter = string.Format("Company: {0}\n User: {1}", company, user);
+                var note = string.Format("<span style=\"\"font-family:Arial;font-size: 10pt;>{0}</span><br/>" +
+                                         "<span style=\"\"font-family:Arial;font-size: 10pt;>Date: {1}</span><br/>" +
+                                         "<span style=\"\"font-family:Arial;font-size: 10pt;>Build: {2}</span><br/>" +
+                                         "<p style=\"\"font-family:Arial;font-size: 12pt;>{3}</p>",
+
+                                            reporter,
+                                            DateTime.Now,
+                                            version,
+                                            Note);
+
+                MailSender.SendErrorReport(ExceptionText, exceptionDetiles, note, company);
+                MessageBox.Show("Ողջույն \n\nՍխալի վերաբերյալ տեղեկությունն ուղարկել եմ սպասարկման թիմին: Սխալը կուղղվի առաջիկա թարմացումների ժամանակ: Հարկ եղած դեպքում լրացուցիչ կկապվենք Ձեր հետ: \n\nՇնորհակլություն համագործակցության համար:", "Հաղորդագրություններ");
+                Note = string.Empty;
             }
-
-            var reporter = string.Format("Company: {0}\n User: {1}", Reporter.Company, Reporter.User);
-            var note = string.Format("<span style=\"\"font-family:Arial;font-size: 10pt;>{0}</span><br/>" +
-                                     "<span style=\"\"font-family:Arial;font-size: 10pt;>Date: {1}</span><br/>" +
-                                     "<span style=\"\"font-family:Arial;font-size: 10pt;>Build: {2}</span><br/>" +
-                                     "<p style=\"\"font-family:Arial;font-size: 12pt;>{3}</p>",
-
-                                        reporter,
-                                        DateTime.Now,
-                                        version,
-                                        Note);
-
-            MailSender.SendErrorReport(ExceptionText, _ex.ToString(), note, Reporter.Company);
-            MessageBox.Show("Ողջույն \n\nՍխալի վերաբերյալ տեղեկությունն ուղարկել եմ սպասարկման թիմին: Սխալը կուղղվի առաջիկա թարմացումների ժամանակ: Հարկ եղած դեպքում լրացուցիչ կկապվենք Ձեր հետ: \n\nՇնորհակլություն համագործակցության համար:", "Հաղորդագրություններ");
-            Note = string.Empty;
+            catch (Exception ex)
+            {
+                MessageBox.Show("Սխալը չի կարող ուղարկվել սպասարկման թիմին: Խնդրում ենք փորձել ավելի ուշ: \n\nՇնորհակալություն համագործակցության համար: \n\n" + ex.Message, "Հաղորդագրություններ");
+            }
         }
         #endregion Internal methods
 

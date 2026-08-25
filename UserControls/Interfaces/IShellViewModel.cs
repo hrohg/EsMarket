@@ -11,8 +11,8 @@ namespace UserControls.Interfaces
 {
     public interface IShellViewModel: INotifyPropertyChanged
     {
-        bool CanGetInvoices(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount> tuple);
-        void OnGetInvoices(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount> o);
+        bool CanGetInvoices(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount> tuple);
+        void OnGetInvoices(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount> o);
         void OnGetReport(ReportTypes type);
         void OnTools(ToolsEnum toolsEnum);
         void OnSetCategory(EsCategoriesModel category);

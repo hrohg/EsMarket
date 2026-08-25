@@ -1,15 +1,14 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Collections.Specialized;
-using System.Linq;
-using System.Threading;
-using System.Windows.Input;
-using System.Windows.Threading;
-using ES.Business.Models;
+﻿using ES.Business.Models;
 using ES.Common.Helpers;
 using ES.Data.Models;
 using ES.Data.Models.EsModels;
 using ES.DataAccess.Models;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Linq;
+using System.Threading;
+using System.Windows.Threading;
 using ProductModel = ES.Data.Models.Products.ProductModel;
 
 namespace ES.Business.Managers
@@ -399,6 +398,7 @@ namespace ES.Business.Managers
             {
                 if (product.IsEnabled)
                 {
+                    product.ExistingQuantity = exProduct.ExistingQuantity = ProductsManager.GetProductQuantity(product.Id);
                     ProductsManager.CopyProduct(exProduct, product);
                 }
                 else
@@ -452,6 +452,14 @@ namespace ES.Business.Managers
         public EsmMeasureUnitModel GetMeasureOfUnit(int? itemMeasureOfUnitsId)
         {
             return Instance.MeasureOfUnits.SingleOrDefault(mu => mu.Id == itemMeasureOfUnitsId);
+        }
+
+        public void WaitWhileUpdateing()
+        {
+            lock (_syncProducts)
+            {
+
+            }
         }
     }
 }

@@ -13,6 +13,7 @@ using Shared.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.IO.Ports;
 using System.Linq;
 using System.Management;
@@ -94,7 +95,15 @@ namespace UserControls.ViewModels
             get
             {
                 var serialPorts = new List<string>() { "" };
-                serialPorts.AddRange(SerialPort.GetPortNames().ToList());
+                
+                var portNames = SerialPort.GetPortNames().ToList();                
+                serialPorts.AddRange(portNames);
+
+                //if (!portNames.Any())
+                //{
+                //    ScannerPort = string.Empty;
+                //}
+
                 return serialPorts;
             }
         }
@@ -144,7 +153,15 @@ namespace UserControls.ViewModels
             get { return _selectedBranch ?? (_selectedBranch = new BranchModel(ApplicationManager.Member.Id)); }
             set { _selectedBranch = value; RaisePropertyChanged("SelectedBranch"); }
         }
-        public BranchModel BranchSettings { get { return Settings.MemberSettings.BranchSettings; } }
+        public BranchModel BranchSettings
+        {
+            get
+            {
+                BranchModel branchModel = Settings.MemberSettings.BranchSettings;
+                if (branchModel != null && branchModel.BankAccount == null) branchModel.BankAccount = new EsMarket.SharedData.Models.BankAccount();
+                return branchModel;
+            }
+        }
         #endregion Brunch settings
         #endregion General
 
@@ -409,6 +426,7 @@ namespace UserControls.ViewModels
             LoadProperties();
 
             BrowseBackupPathCommand = new RelayCommand(OnBrowseBackupPath);
+            BackupCommand = new RelayCommand(OnBackup, CanBackup);
         }
         #region Settings
         #endregion
@@ -481,6 +499,14 @@ namespace UserControls.ViewModels
             RaisePropertyChanged(() => ServerSettings);
         }
 
+        private bool CanBackup(object obj)
+        {
+            return !string.IsNullOrEmpty(ServerSettings.BackupDir) && ApplicationManager.Instance.IsServerValid;
+        }
+        private void OnBackup(object obj)
+        {
+            DatabaseManager.BackupDatabase(ServerSettings.BackupDir);            
+        }
         #endregion Internal methods
 
         #region External methods
@@ -491,6 +517,7 @@ namespace UserControls.ViewModels
 
         #region Admin
         public ICommand BrowseBackupPathCommand { get; private set; }
+        public ICommand BackupCommand { get; private set; }
         #endregion Admin
 
         #region Save command
@@ -523,6 +550,8 @@ namespace UserControls.ViewModels
 
             //Server
             _settings.MemberSettings.ServerSettings = ServerSettings;
+
+            RaisePropertyChanged(()=> BackupCommand);
 
             if (Settings.Save())
             {

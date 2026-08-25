@@ -466,7 +466,7 @@ namespace ES.Business.Managers
         {
             if (!File.Exists(backupFilePath))
             {
-                MessageManager.ShowMessage(CultureResources.Inst["PleaseSelectArchiveFile"]);
+                MessageManager.ShowMessage(CultureResources.Inst["PleaseSelectArchiveFile"], "Տվյալների բազայի վերականգնում");
                 return false;
             }
             //TODO:

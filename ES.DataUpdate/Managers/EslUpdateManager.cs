@@ -791,14 +791,18 @@ namespace ES.DataUpdate.Managers
                 RegisterDate = item.RegisterDate,
                 Description = item.Description,
                 Amount = item.Amount,
+
                 Debit=item.Debit,
                 Credit = item.Credit,
-                MemberId = item.MemberId,
-                RegisteredId = item.RegisteredId,
+
                 DebitGuidId = item.DebitGuidId,
                 CreditGuidId = item.CreditGuidId,
+
                 DebitLongId = item.DebitLongId,
-                CreditLongId = item.CreditLongId    
+                CreditLongId = item.CreditLongId,    
+
+                RegisteredId = item.RegisteredId,
+                MemberId = item.MemberId
             };
         }
 

@@ -124,9 +124,9 @@ namespace ES.Business.Managers
         {
             return TryEditStockTakeItems(ConvertStockTakeItem(item), stockId, memberId);
         }
-        public static bool RemoveStoCkakeItem(Guid id, int memberId)
+        public static bool RemoveStoCkakeItem(Guid id)
         {
-            return TryRemoveStoCkakeItem(id, memberId);
+            return TryRemoveStoCkakeItem(id);
         }
         public static bool CompletedStockTake(StockTakeModel stockTake)
         {
@@ -315,8 +315,9 @@ namespace ES.Business.Managers
                 return false;
             }
         }
-        private static bool TryRemoveStoCkakeItem(Guid id, int memberId)
+        private static bool TryRemoveStoCkakeItem(Guid id)
         {
+            var memberId = ApplicationManager.MemberId;
             try
             {
                 using (var db = GetDataContext())

@@ -1,17 +1,20 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data.Entity.Core.EntityClient;
-using System.Data.SqlClient;
-using System.Linq;
-using System.Threading;
-using System.Windows.Controls;
-using ES.Business.Helpers;
+﻿using ES.Business.Helpers;
 using ES.Common.Enumerations;
 using ES.Common.Helpers;
 using ES.Common.Managers;
 using ES.Common.Models;
 using ES.Data.Models;
 using ES.DataAccess.Models;
+using System;
+using System.Collections.Generic;
+using System.Data.Entity.Core.EntityClient;
+using System.Data.SqlClient;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
 
 namespace ES.Business.Managers
 {
@@ -44,6 +47,14 @@ namespace ES.Business.Managers
         private readonly Dictionary<string, int> ProgressValues = new Dictionary<string, int>();
         public bool IsProcessing { get { lock (_lockProgress) return ProgressValues.Any(); } }
         public int ProgressValue { get { lock (_lockProgress) return ProgressValues.Any() ? ProgressValues.Sum(s => s.Value) / ProgressValues.Count : -1; } }
+        public static void SetProgress(string key, int value = 0)
+        {
+            Instance.SetProgressValue(key, value);
+        }
+        public static void RemoveProgress(string key)
+        {
+            Instance.RemoveProgressValue(key);
+        }
         public void SetProgressValue(string key, int value = 0)
         {
             lock (_lockProgress)
@@ -112,14 +123,16 @@ namespace ES.Business.Managers
         }
 
         #region External properties
+        // todo: refactor IsEsServer property
         public static bool IsEsServer { get; private set; }
-
+        public bool IsActive => IsAppActive();
         #region Settings
         private ApplicationSettingsViewModel _settings;
         public static ApplicationSettingsViewModel Settings
         {
             get { return _insatance._settings ?? (_insatance._settings = new ApplicationSettingsViewModel()); }
         }
+
         #endregion Settings
         public string GetServerName()
         {
@@ -299,9 +312,14 @@ namespace ES.Business.Managers
         {
             lock (_lockDataServer) _server = server;
             CreateConnectionString();
+
             //new Thread(() => { lock (_lockDataServer) IsServerValid = _server != null ? DatabaseManager.CheckConnection(_server.GetConnectionString()) : false; }).Start();
-            new Thread(() => { lock (_lockDataServer) IsServerValid = _server != null ? DatabaseManager.CheckConnection(_connectionString) : false; }).Start();
-            new Thread(() => { lock (_lockLocalDataServer) IsServerLocal = _server != null ? DatabaseManager.CheckConnection(_server.GetLocalConnectionString()) : false; }).Start();
+
+            lock (_lockDataServer) IsServerValid = _server != null ? DatabaseManager.CheckConnection(_connectionString) : false;
+            Task.Run(() =>
+            {
+                lock (_lockLocalDataServer) IsServerLocal = _server != null ? DatabaseManager.CheckConnection(_server.GetLocalConnectionString()) : false;
+            });
         }
         private bool CreateConnectionString()
         {
@@ -322,10 +340,10 @@ namespace ES.Business.Managers
                         _connectionString = LocalhostConnectionString;
                         IsEsServer = false;
                         break;
-                    default:                        
+                    default:
                         IsEsServer = false;
                         _connectionString = _server.GetConnectionString();
-                        if (string.IsNullOrEmpty(_connectionString)) return false;                       
+                        if (string.IsNullOrEmpty(_connectionString)) return false;
                         break;
                 }
             }
@@ -334,16 +352,20 @@ namespace ES.Business.Managers
                 _connectionString = GetServerConnectionString();
                 IsEsServer = true;
             }
-            return true;            
+            return true;
         }
         public string GetConnectionString() { return _connectionString; }
+        public string GetSqlConnectionString() { return _server.GetSqlConnectionString(); }
         public CashManager CashProvider
         {
             get { return CashManager.Instance; }
         }
         public static CashManager CashManager { get { return Instance.CashProvider; } }
         public static MessageManager MessageManager { get { return _insatance._messageManager; } }
-
+        public string GetBackupDir()
+        {
+            return Settings.SettingsContainer.MemberSettings.ServerSettings != null ? Settings.SettingsContainer.MemberSettings.ServerSettings.BackupDir : string.Empty;
+        }
         #region Main Thread
         static int _mainThreadId;
 
@@ -386,6 +408,15 @@ namespace ES.Business.Managers
         private void ResetMemberData()
         {
             Settings.LoadMemberSettings();
+        }
+
+        [DllImport("user32.dll")]
+        static extern IntPtr GetForegroundWindow();
+
+        private bool IsAppActive()
+        {
+            var hwnd = GetForegroundWindow();
+            return System.Windows.Application.Current.Windows.OfType<Window>().Any(w => new WindowInteropHelper(w).Handle == hwnd);
         }
         #endregion
 
@@ -474,10 +505,20 @@ namespace ES.Business.Managers
                     isInRole = Instance.UserRoles.Any(r => (UserRoleEnum)r.Id == UserRoleEnum.JuniorManager);
                     break;
 
+                //Database
+                case UserRoleEnum.DatabaseAdministrator:
+                    isInRole = Instance.UserRoles.Any(r => (UserRoleEnum)r.Id == UserRoleEnum.DatabaseAdministrator);
+                    break;
+                case UserRoleEnum.DatabaseManager:
+                    isInRole = Instance.UserRoles.Any(r => (UserRoleEnum)r.Id == UserRoleEnum.DatabaseManager) || IsInRole(UserRoleEnum.DatabaseAdministrator);
+                    break;
+                case UserRoleEnum.DatabaseOperator:
+                    isInRole = Instance.UserRoles.Any(r => (UserRoleEnum)r.Id == UserRoleEnum.DatabaseOperator);
+                    break;
                 case null:
                     break;
                 default:
-                    throw new ArgumentOutOfRangeException();
+                    return false;
             }
             return isInRole;
         }
@@ -485,8 +526,12 @@ namespace ES.Business.Managers
         {
             return types.Any(s => IsInRole(s));
         }
+
+        public void StartBackupSchadule()
+        {
+            if (Settings.SettingsContainer.MemberSettings.ServerSettings == null) return;
+            DatabaseBackupScheduler.Instance.StartScheduler(Settings.SettingsContainer.MemberSettings.ServerSettings.EnableBackupSchedule, Settings.SettingsContainer.MemberSettings.ServerSettings.BackupScheduleInterval);
+        }
         #endregion
     }
-
-
 }

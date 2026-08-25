@@ -13,6 +13,7 @@ using ES.Common.Managers;
 using ES.Common.ViewModels.Base;
 using ES.Data.Models;
 using ES.Data.Models.Products;
+using ES.DataAccess.Models;
 using Shared.Helpers;
 using UserControls.Controls;
 using UserControls.Views.CustomControls;
@@ -76,7 +77,7 @@ namespace UserControls.ViewModels.StockTakeings
                 RaiseProperties();
             }
         }
-
+        public List<StockTakeItemsModel> GetStockTakeItems() => _stockTakeItems;
         #endregion Stock take
 
         public StockModel Stock
@@ -92,7 +93,7 @@ namespace UserControls.ViewModels.StockTakeings
         }
 
         public StockTakeItemsModel SelectedItem { get; set; }
-
+        public IList<StockTakeItemsModel> SelectedItems { get; set; }
         public decimal Count
         {
             get { return StockTakeItems.Count; }
@@ -373,7 +374,7 @@ namespace UserControls.ViewModels.StockTakeings
                         .Select(s => new InvoiceItemsModel
                         {
                             ProductId = s.ProductId ?? Guid.Empty,
-                            Code = 
+                            Code =
                             //!string.IsNullOrEmpty(products.First(p => p.Id == s.ProductId).Barcode)? 
                             //products.First(p => p.Id == s.ProductId).Barcode: 
                             products.First(p => p.Id == s.ProductId).Code,
@@ -395,7 +396,7 @@ namespace UserControls.ViewModels.StockTakeings
                         .Select(s => new InvoiceItemsModel
                         {
                             ProductId = s.ProductId ?? Guid.Empty,
-                            Code = 
+                            Code =
                             //!string.IsNullOrEmpty(products.First(p => p.Id == s.ProductId).Barcode)?
                             //products.First(p => p.Id == s.ProductId).Barcode:
                             products.First(p => p.Id == s.ProductId).Code,
@@ -478,6 +479,7 @@ namespace UserControls.ViewModels.StockTakeings
 
         private void Initialize()
         {
+            SelectedItems = new List<StockTakeItemsModel>();
         }
 
         private void SetStockTakeItem(ProductModel product)
@@ -624,7 +626,7 @@ namespace UserControls.ViewModels.StockTakeings
             StockTakeItem.StockTakeDate = DateTime.Now;
             var exItem = StockTakeManager.GetStockTakeItem(StockTake.Id, StockTakeItem.Code, _memberId);
             short displayOrder = (short)(exItem != null ? exItem.DisplayOrder :
-                StockTakeItems.Any() ? StockTakeItems.Max(s => s.DisplayOrder) + 1 : 1);
+                GetStockTakeItems().Any() ? GetStockTakeItems().Max(s => s.DisplayOrder) + 1 : 1);
             if (exItem != null && !alwaysAdd)
             {
                 if (MessageManager.ShowMessage(
@@ -648,7 +650,7 @@ namespace UserControls.ViewModels.StockTakeings
                 return;
             }
 
-            SelectedItem = StockTakeItems.FirstOrDefault(s => s.DisplayOrder == displayOrder);
+            SelectedItem = GetStockTakeItems().FirstOrDefault(s => s.DisplayOrder == displayOrder);
             StockTakeItem = null;
             ProductKey = null;
             RaisePropertyChanged(StockTakeItemProperty);
@@ -673,20 +675,27 @@ namespace UserControls.ViewModels.StockTakeings
 
         private bool CanRemoveStockTakingItem(object obj)
         {
+            IList<StockTakeItemsModel> items = obj as IList<StockTakeItemsModel>;
+            return SelectedItem != null; // && SelectedItems!=null && SelectedItems.Any();
+            if (items == null || !items.Any()) return false;
             return SelectedItem != null && StockTake.ClosedDate == null &&
-                   StockTakeItems.SingleOrDefault(s => s.Id == SelectedItem.Id) != null;
+                   GetStockTakeItems().SingleOrDefault(s => s.Id == SelectedItem.Id) != null;
         }
 
         private void RemoveStockTakingItem(object obj)
         {
-            if (!CanRemoveStockTakingItem(obj))
+            IList<StockTakeItemsModel> items = obj as IList<StockTakeItemsModel>;
+            if (!CanRemoveStockTakingItem(items))
             {
                 return;
             }
-
-            if (!StockTakeManager.RemoveStoCkakeItem(SelectedItem.Id, _memberId))
+            //foreach (var item in SelectedItems)
             {
-                return;
+                var item = SelectedItem;
+                if (!StockTakeManager.RemoveStoCkakeItem(item.Id))
+                {
+                    return;
+                }
             }
 
             StockTakeItems = StockTakeManager.GetStockTakeItems(StockTake.Id);
@@ -780,7 +789,7 @@ namespace UserControls.ViewModels.StockTakeings
             if (StockTake.StockId != null)
             {
                 var unavailableProductItems = ProductsManager.GetUnavailableProductItems(
-                    StockTakeItems.Where(s => s.ProductId != null).Select(s => (Guid)s.ProductId).ToList(),
+                    GetStockTakeItems().Where(s => s.ProductId != null).Select(s => (Guid)s.ProductId).ToList(),
                     new List<short> { StockTake.StockId.Value });
                 // checked second!!!
                 //unavailableProductItems = unavailableProductItems.Where(s => StockTakeItems.All(t => t.ProductId != s.ProductId)).ToList();

@@ -92,6 +92,7 @@ namespace ES.Data.Models.Reports
         private PartnerModel _partner;
         private ProductModel _product;
         private short? _muId;
+        public ProductModel Product { get; set; }
         public string Code { get; set; }
         public string Mu { get; set; }
         public string Description { get; set; }

@@ -74,19 +74,30 @@ namespace ES.Business.Helpers
             }
             return new List<EsMemberModel>();
         }
-
-        public static List<CashDesk> SelectCashDesks(bool? isCash, bool allowMultipleChoise = false, string title = "Ընտրել դրամարկղ")
+        public static List<CashDesk> SelectCashDesks(List<CashDesk> cashDesks, bool allowMultipleChoise = false)
         {
-            var cashDesks = CashDeskManager.GetCashDesks(isCash);
             if (cashDesks == null || cashDesks.Count == 0) return new List<CashDesk>();
             if (cashDesks.Count == 1) return cashDesks;
-            var ui = new SelectItems(cashDesks.Select(s => new ItemsToSelect { DisplayName = s.Name, SelectedValue = s.Id }).ToList(), allowMultipleChoise, title);
+            var ui = new SelectItems(cashDesks.Select(s => new ItemsToSelect { DisplayName = s.Name, SelectedValue = s.Id }).ToList(), allowMultipleChoise, "Ընտրել դրամարկղ");
             if (ui.ShowDialog() == true && ui.SelectedItems != null)
             {
                 return cashDesks.Where(s => ui.SelectedItems.Select(t => (Guid)t.SelectedValue).Contains(s.Id)).ToList();
             }
             return new List<CashDesk>();
         }
+        
+        //public static List<CashDesk> SelectCashDesks(bool? isCash, bool allowMultipleChoise = false, string title = "Ընտրել դրամարկղ")
+        //{
+        //    var cashDesks = CashDeskManager.GetCashDesks(isCash);
+        //    if (cashDesks == null || cashDesks.Count == 0) return new List<CashDesk>();
+        //    if (cashDesks.Count == 1) return cashDesks;
+        //    var ui = new SelectItems(cashDesks.Select(s => new ItemsToSelect { DisplayName = s.Name, SelectedValue = s.Id }).ToList(), allowMultipleChoise, title);
+        //    if (ui.ShowDialog() == true && ui.SelectedItems != null)
+        //    {
+        //        return cashDesks.Where(s => ui.SelectedItems.Select(t => (Guid)t.SelectedValue).Contains(s.Id)).ToList();
+        //    }
+        //    return new List<CashDesk>();
+        //}
         public static List<EsUserModel> SelectUser(int memberId, bool allowMultipleChoise, string title)
         {
             var items = UsersManager.GetEsUsers(memberId);

@@ -39,11 +39,16 @@ namespace UserControls.ViewModels.Invoices
         }
         public override bool DenyChangeQuantity
         {
-            get { return ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller) || base.DenyChangeQuantity; }
+            get { return (!ApplicationManager.IsInRole(UserRoleEnum.Seller) && ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller)) || base.DenyChangeQuantity; }
         }
         public override bool DenyChangePrice
         {
-            get { return !ApplicationManager.IsInRole(UserRoleEnum.SaleManager) && !ApplicationManager.IsInRole(UserRoleEnum.Manager) || ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller) || base.DenyChangePrice; }
+            get
+            {
+                return base.DenyChangePrice ||
+                    !(ApplicationManager.IsInRole(UserRoleEnum.Manager) ||
+                    (ApplicationManager.IsInRole(UserRoleEnum.SaleManager) && !ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller)));
+            }
         }
         public override StockModel FromStock
         {
@@ -108,7 +113,7 @@ namespace UserControls.ViewModels.Invoices
         #endregion Constructors
 
         #region Internal methods
-        private void OnInputEmark(InvoiceItemsModel invoiceModel)
+        private void OnInputOrRemoveEmark(InvoiceItemsModel invoiceModel)
         {
             var isAxciseItem = invoiceModel != null && invoiceModel.Product != null && Ecr.Manager.Helpers.MarkHelper.GetEmarkExciseList().Contains(invoiceModel.Product.HcdCs);
             if (isAxciseItem)
@@ -145,7 +150,7 @@ namespace UserControls.ViewModels.Invoices
             base.OnInitialize();
             if (FromStocks == null) FromStocks = StockManager.GetStocks(ApplicationManager.Settings.SettingsContainer.MemberSettings.ActiveSaleStocks.ToList()).ToList();
             AddBySingle = ApplicationManager.Settings.SettingsContainer.MemberSettings.SaleBySingle;
-            InputEmarkCommand = new RelayCommand<InvoiceItemsModel>(OnInputEmark);
+            InputEmarkCommand = new RelayCommand<InvoiceItemsModel>(OnInputOrRemoveEmark);
         }
         protected override void LoadInvoiceItem(InvoiceItemsModel invoiceItem)
         {
@@ -252,7 +257,7 @@ namespace UserControls.ViewModels.Invoices
         /// <param name="invoiceItem"></param>
         protected override void OnAddInvoiceItem(InvoiceItemsModel invoiceItem)
         {
-            OnInputEmark(invoiceItem);
+            //OnInputEmark(invoiceItem);
             base.OnAddInvoiceItem(invoiceItem);
         }
 
@@ -273,7 +278,7 @@ namespace UserControls.ViewModels.Invoices
             switch (exportTo)
             {
                 case ExportImportEnum.AccDocXml:
-                    InvoicesManager.ExportInvoiceToXmlAccDoc(Invoice, InvoiceItems.ToList());
+                    InvoicesManager.ExportInvoiceToXmlAccDoc(Invoice, InvoiceItems.OrderBy(i => i.DisplayOrder).ToList());
                     break;
                 case ExportImportEnum.Xml:
                 case ExportImportEnum.Excel:
@@ -336,6 +341,11 @@ namespace UserControls.ViewModels.Invoices
         protected override void OnApprove(object o)
         {
             //Approve Invoice
+            if (!CanApprove(o))
+            {
+                MessageManager.ShowMessage("Գործողությունը հնարավոր չէ իրականացնել: Թերի տվյալներ:", "Գործողության ընդհատում", MessageBoxImage.Error);
+                return;
+            }
             if (CheckBeforeApprove()) new Thread(() => OnApproveAsync(false)).Start();
         }
 
@@ -345,6 +355,11 @@ namespace UserControls.ViewModels.Invoices
         public override void OnApproveAndClose(object o)
         {
             //Approve Invoice
+            if (!CanApprove(o))
+            {
+                MessageManager.ShowMessage("Գործողությունը հնարավոր չէ իրականացնել: Թերի տվյալներ:", "Գործողության ընդհատում", MessageBoxImage.Error);
+                return;
+            }
             if (CheckBeforeApprove()) new Thread(() => OnApproveAsync(true)).Start();
         }
         public override bool Close()

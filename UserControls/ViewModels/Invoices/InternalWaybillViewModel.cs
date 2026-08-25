@@ -135,6 +135,22 @@ namespace UserControls.ViewModels.Invoices
             return product != null ? (product.Price ?? 0) : 0;
 
         }
+
+        protected override void OnExportInvoice(ExportImportEnum exportTo)
+        {
+            switch (exportTo)
+            {
+                case ExportImportEnum.AccDocXml:
+                    InvoicesManager.ExportInvoiceToXmlStockTransferAccDoc(Invoice, InvoiceItems.OrderBy(i => i.DisplayOrder).ToList());
+                    break;
+                case ExportImportEnum.Xml:
+                case ExportImportEnum.Excel:
+                    base.OnExportInvoice(exportTo);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException("exportTo", exportTo, null);
+            }
+        }
         #endregion
 
         #region External methods

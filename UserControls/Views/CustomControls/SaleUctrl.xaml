@@ -9,10 +9,12 @@
          xmlns:i="http://schemas.microsoft.com/expression/2010/interactivity"
          xmlns:behaviors="clr-namespace:ES.Common.Behaviors;assembly=ES.Common"
          xmlns:converters="clr-namespace:UserControls.Converters"
+         xmlns:ucbehaviors="clr-namespace:UserControls.Behaviors"
          xmlns:popup="clr-namespace:UserControls.Controls.Popup"
          xmlns:controls="clr-namespace:ES.Common.Controls;assembly=ES.Common"
          xmlns:models="clr-namespace:ES.Data.Models;assembly=ES.Data"
          xmlns:stateEnum="clr-namespace:ES.Data.Enumerations;assembly=ES.Data"
+             
          MinHeight="450"
          MinWidth="700"
          Width="Auto"
@@ -24,6 +26,7 @@
         <converters:InverseBooleanConverter x:Key="InverseBooleanConverter" />
         <converters:StringToBoolConverter x:Key="StringToBoolConverter" />
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <converters:DecimalConverter x:Key="ValueConverter"/>
 
         <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="FontSize" Value="18"/>
@@ -41,7 +44,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-
     </UserControl.Resources>
     <Grid>
         <Grid>
@@ -58,6 +60,7 @@
             <Grid.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="Վճարել" InputGestureText="Ctrl+E" Command="{Binding PaidInvoiceCommand}"/>
+                    <MenuItem Header="Ընդլայնված վճարում" InputGestureText="Ctrl+E" Command="{Binding ExtendedPaymentCommand}"/>
                     <Separator/>
                     <MenuItem Header="Հիշել" InputGestureText="Ctrl+S" Command="{Binding SaveInvoiceCommand}"/>
                     <MenuItem Header="Հաստատել" InputGestureText="F6" Command="{Binding ApproveInvoiceCommand}" CommandParameter="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType=TabItem}}" Tag="1"/>
@@ -367,7 +370,8 @@
                             <Setter Property="Control.HorizontalAlignment" Value="Right" />
                         </Style>
                         <ContextMenu x:Key="RowMenu">
-                            <MenuItem Command="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type UserControl}}, Path=DataContext.RemoveInvoiceItemCommand}" CommandParameter="{Binding InvoiceItem.Id}" Header="Հեռացնել"/>
+                            <MenuItem Command="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type UserControl}}, Path=DataContext.RemoveInvoiceItemCommand}" 
+                                      CommandParameter="{Binding Id}" Header="Հեռացնել"/>
                         </ContextMenu>
                     </DataGrid.Resources>
                     <DataGrid.RowStyle>
@@ -426,8 +430,17 @@
                         <DataGridTemplateColumn Header="Քանակ">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type models:InvoiceItemsModel}">
-                                    <TextBox Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay, StringFormat={}{0:#,0.###}}" IsReadOnly="{Binding ElementName=DgInvoiceItems, Path=DataContext.DenyChangeQuantity, Mode=OneWay}"
+                                    <TextBox Text="{Binding Quantity, 
+                                                    Converter={StaticResource ValueConverter}, 
+                                                    UpdateSourceTrigger=LostFocus, 
+                                                    Mode=TwoWay,
+                                                    ValidatesOnExceptions=False,
+                                                    ValidatesOnDataErrors=False,
+                                                    UpdateSourceExceptionFilter={x:Null}}" 
+                                             IsReadOnly="{Binding ElementName=DgInvoiceItems, Path=DataContext.DenyChangeQuantity, Mode=OneWay}"
+                                             ucbehaviors:EnterKeyUpdateBehavior.UpdateOnEnter="True"
                                              HorizontalContentAlignment="Right"/>
+
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
@@ -521,7 +534,13 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <Expander Grid.Row="0" Header ="Վճարում" IsExpanded="True" BorderBrush="Blue" IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}">
+                <Popup x:Name="Popup" IsOpen="{Binding IsExtendedPaymentOpen}" StaysOpen="False" Placement="Mouse" HorizontalOffset="10" VerticalOffset="10" AllowsTransparency="True" Focusable="True">
+                    <Grid>
+                        <Border x:Name="Border" Background="White" Opacity=".9" BorderThickness="1" BorderBrush="Blue"/>
+                        <ContentControl Content="{Binding DataContext.ExtendedPaymentViewModel, ElementName=Popup}"/>
+                    </Grid>
+                </Popup>
+                <Expander x:Name="PaidExpander" Grid.Row="0" Header ="Վճարում" IsExpanded="True" BorderBrush="Blue" IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}">
                     <StackPanel  Orientation="Horizontal"  HorizontalAlignment="Right" CanHorizontallyScroll="True">
                         <TextBlock Foreground="Red" FontSize="72" Text="{Binding Path=Invoice.Total, StringFormat={}{0:#,#.##}}"/>
                         <GroupBox>
@@ -574,7 +593,7 @@
                                 </StackPanel>
                             </StackPanel>
                         </GroupBox>
-                        
+
                         <GroupBox>
                             <GroupBox.Header>
                                 <Label Content="Մանր" FontSize="10"/>
@@ -593,7 +612,7 @@
                                              Width="100" FontSize="15" Height="25" Margin="1" Foreground="Green"/>
                                 </StackPanel>
                             </StackPanel>
-                        </GroupBox>
+                        </GroupBox> 
                     </StackPanel>
                 </Expander>
                 <Grid Grid.Row="1">
@@ -623,6 +642,7 @@
                                     <MenuItem Header="Հաստատել" Command="{Binding ApproveInvoiceCommand}"  />
                                     <MenuItem Header="Հեռացնել" Command="{Binding RemoveInvoiceCommand}"  />
                                     <MenuItem Header="Առկայության ստուգում" Command="{Binding CheckExistingCommand}"/>
+                                    <MenuItem Header="Ընդլայնված վճարում" Command="{Binding ExtendedPaymentCommand}"/>
                                     <Separator/>
                                     <MenuItem Header="Տպել Ctrl+P" Command="{Binding PrintInvoiceCommand}" CommandParameter="{x:Static filter:PrintModeEnum.Normal}"/>
                                     <MenuItem Header="Տպել վաճառքի կտրոն Ctrl+Shift+P" Command="{Binding PrintInvoiceCommand}" CommandParameter="{x:Static filter:PrintModeEnum.Small}"/>
@@ -638,7 +658,7 @@
                                     </MenuItem>
                                     <MenuItem Header="Արտահանել">
                                         <MenuItem Header="Ապրանքագիր Xml" Command="{Binding ExportInvoiceCommand}" CommandParameter="{x:Static filter:ExportImportEnum.Xml}"/>
-                                        <MenuItem Header="Ապրանքագիր (հաշվարկային հաշիվ)" Command="{Binding ExportInvoiceCommand}" CommandParameter="{x:Static filter:ExportImportEnum.AccDocXml}"/>
+                                        <MenuItem Header="Ապրանքագիր (հաշվարկային հաշիվ)" Command="{Binding ExportInvoiceCommand}" CommandParameter="{x:Static filter:ExportImportEnum.AccDocXml}" ToolTip="Ապրանքների մատակարարման հաշիվ վավերագիր"/>
                                         <MenuItem Header="Ապրանքագիր Excel" Command="{Binding ExportInvoiceCommand}" CommandParameter="{x:Static filter:ExportImportEnum.Excel}"/>
                                     </MenuItem>
                                     <Separator/>

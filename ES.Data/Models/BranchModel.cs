@@ -4,7 +4,11 @@ using System.Linq;
 using System.Runtime.Serialization;
 using System.Security;
 using System.Xml.Serialization;
+using CashReg.Enums;
+using Ecr.Manager.Managers;
 using ES.Common.Helpers;
+using EsMarket.SharedData.Models;
+using TaxServiceInvoices.Models;
 
 namespace ES.Data.Models
 {
@@ -16,7 +20,11 @@ namespace ES.Data.Models
         public string Name { get; set; }
         public string Address { get; set; }
         public string Tin { get; set; }
+        public int DealTypeId { get; set; }
+        [XmlIgnore]
+        public List<EnumModel> DealTypes { get => new[] { new EnumModel { Id = -1 } }.Concat(Ecr.Manager.Helpers.EcrTypesHelper.GetDealTypes()).ToList(); }
         public string SupplyAddress { get; set; }
+        public BankAccount BankAccount { get; set; }
         public List<EssMailSettings> MailSettings { get; set; }
         [XmlIgnore]
         public EssMailSettings NoReplayMailSettings { get { return MailSettings.FirstOrDefault(); } }
@@ -33,6 +41,8 @@ namespace ES.Data.Models
         {
             Id = Guid.NewGuid();
             MemberId = memberId;
+
+            BankAccount = new BankAccount();
             MailSettings = new List<EssMailSettings>() { new EssMailSettings(memberId) };
         }
     }

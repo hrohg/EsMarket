@@ -17,7 +17,7 @@ namespace EsMarket.SharedData.Models
             get { return _type; }
             set { _type = value; }
         }
-
+        public int DealType { get; set; }
         public string InvoiceNumber
         {
             get { return _invoiceNumber ?? string.Empty; }

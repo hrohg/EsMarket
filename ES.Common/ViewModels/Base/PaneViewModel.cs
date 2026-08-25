@@ -91,6 +91,7 @@ namespace ES.Common.ViewModels.Base
                 }
             }
         }
+        public bool CanHide { get; set; }
         #endregion CanFloat
 
         #region IsModified
@@ -154,7 +155,7 @@ namespace ES.Common.ViewModels.Base
                 if (_isActive != value)
                 {
                     _isActive = value;
-                    RaisePropertyChanged("IsActive");
+                    RaisePropertyChanged(() => IsActive);
                 }
             }
         }

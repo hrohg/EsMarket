@@ -616,8 +616,6 @@
     </Style>
 
      
-
-
     <!--LayoutGridResizerControl-->
                             <Style x:Key="{x:Type xcad:LayoutGridResizerControl}" TargetType="{x:Type xcad:LayoutGridResizerControl}">
                                 <Setter Property="Background" Value="Transparent"/>
@@ -1081,19 +1079,5 @@
                                 </Setter>
 
                             </Style>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 </ResourceDictionary>

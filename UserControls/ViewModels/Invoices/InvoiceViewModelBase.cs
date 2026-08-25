@@ -211,14 +211,14 @@ namespace UserControls.ViewModels.Invoices
         public virtual bool AllowCashReceivable
         {
             get
-            {                
+            {
                 return true;
             }
         }
         public virtual bool AllowByCheckReceivable
         {
             get
-            {                
+            {
                 return true;
             }
         }
@@ -366,6 +366,12 @@ namespace UserControls.ViewModels.Invoices
         protected virtual void OnPrintPriceTag(PrintModeEnum obj)
         {
 
+        }
+
+        protected void SetDefaultPartner(PartnerModel partner)
+        {
+            Invoice.PartnerId = partner != null ? partner.Id : (Guid?)null;
+            Invoice.Partner = _partner = partner;
         }
         #endregion
 

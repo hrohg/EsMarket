@@ -41,6 +41,7 @@ namespace UserControls.ViewModels.Managers
         #endregion Events       
 
         #region Private properties
+        private readonly DispatcherTimer _filterTimer;
         protected int MemberId { get { return ApplicationManager.Instance.GetMember.Id; } }
         protected int UserId { get { return ApplicationManager.GetEsUser.UserId; } }
         //todo
@@ -49,7 +50,6 @@ namespace UserControls.ViewModels.Managers
 
         private ProductModel _productOnBufer;
         private ProductViewType _viewType;
-        Timer _timer;
         #endregion
 
         #region External properties
@@ -95,10 +95,13 @@ namespace UserControls.ViewModels.Managers
             }
             set
             {
+                if (_filterText == value) return;
+
                 _filterText = value;
-                RaisePropertyChanged("FilterText");
-                DisposeTimer();
-                _timer = new Timer(TimerElapsed, null, 300, 300);
+                RaisePropertyChanged(() => FilterText);
+
+                _filterTimer.Stop();
+                _filterTimer.Start();
             }
         }
         #endregion Filter
@@ -146,10 +149,21 @@ namespace UserControls.ViewModels.Managers
         #endregion
 
         #region Constructors
-        public ProductManagerViewModelBase()
-            : base()
+        public ProductManagerViewModelBase() : base()
         {
+            _filterTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(300)
+            };
+            _filterTimer.Tick += OnFilterFimerTick;
+
             Initialize();
+        }
+
+        private void OnFilterFimerTick(object sender, EventArgs e)
+        {
+            _filterTimer.Stop();
+            ProductsSource?.View?.Refresh();
         }
         #endregion
 
@@ -196,7 +210,15 @@ namespace UserControls.ViewModels.Managers
                 default:
                     throw new ArgumentOutOfRangeException();
             }
-            return isVisible && product.HasKey(FilterText);
+
+            try
+            {
+                return isVisible && (string.IsNullOrWhiteSpace(FilterText) || product.HasKey(FilterText));
+            }
+            catch
+            {
+                return false;
+            }
         }
         private void OnProductsChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
@@ -247,8 +269,8 @@ namespace UserControls.ViewModels.Managers
                     var expiryDays = selectedProducts.First().ExpiryDays;
                     Product.ExpiryDays = selectedProducts.All(s => s.ExpiryDays == expiryDays) ? expiryDays : null;
 
-                    var typeOfTaxes = selectedProducts.First().TypeOfTaxes;
-                    Product.TypeOfTaxes = selectedProducts.All(s => s.TypeOfTaxes == typeOfTaxes) ? typeOfTaxes : default(TypeOfTaxes);
+                    var typeOfTaxes = selectedProducts.First().TypeOfTaxesValue;
+                    Product.TypeOfTaxesValue = selectedProducts.All(s => s.TypeOfTaxesValue == typeOfTaxes) ? typeOfTaxes : (short)0;
                 }
             }
             else
@@ -274,22 +296,7 @@ namespace UserControls.ViewModels.Managers
             AddProductKeysCommand = new RelayCommand<System.Windows.Controls.TextBox>(OnAddProductKeys, CanAddProductKeys);
             //PrintBarcodeCommand = new RelayCommand<PrintPriceTicketEnum?>(PrintPreviewBarcode, CanPrintBarcode);
         }
-        private void TimerElapsed(object obj)
-        {
-            DisposeTimer();
-            DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Send, (() =>
-            {
-                ProductsSource.View.Refresh();
-            }));
-        }
-        private void DisposeTimer()
-        {
-            if (_timer != null)
-            {
-                _timer.Dispose();
-                _timer = null;
-            }
-        }
+
         protected void LoadProducts(List<ProductModel> products = null)
         {
             if (products == null) products = CashManager.Instance.GetProducts();
@@ -316,18 +323,22 @@ namespace UserControls.ViewModels.Managers
             {
                 lock (Sync)
                 {
-                    var isLoading = IsLoading;
-                    if (!isLoading) IsLoading = true;
+                    var wasLoading = IsLoading;
+                    if (!wasLoading) IsLoading = true;
+
                     _productOnBufer = null;
-                    CompletedUpdate();
+
+                    _productOnBufer = null;
                     _productItems.Clear();
                     foreach (var productModel in products)
                     {
                         _productItems.Add(productModel);
                     }
 
+                    CompletedUpdate();
                     ProductsSource.View.Refresh();
-                    if (!isLoading) IsLoading = false;
+
+                    if (!wasLoading) IsLoading = false;
                 }
             });
         }
@@ -335,8 +346,7 @@ namespace UserControls.ViewModels.Managers
         {
             ProductModel product = Product != null ? _productItems.FirstOrDefault(s => s.Id == Product.Id) : _productOnBufer;
             Product = product ?? new ProductModel(MemberId, UserId, true);
-            RaisePropertyChanged("Product");
-            RaisePropertyChanged("Products");
+            RaisePropertyChanged(() => Product);
         }
         private bool IsProductExist()
         {
@@ -364,7 +374,11 @@ namespace UserControls.ViewModels.Managers
                 var products = ProductsManager.GetProductsByCodeOrBarcode(o as string);
                 product = SelectItemsManager.SelectProduct(products).FirstOrDefault();
             }
-            SelectedProducts.Clear();
+
+            if (SelectedProducts != null && !SelectedProducts.IsReadOnly && !SelectedProducts.IsFixedSize)
+            {
+                SelectedProducts.Clear();
+            }
             Product = product ?? new ProductModel(ApplicationManager.Instance.GetMember.Id, ApplicationManager.GetEsUser.UserId, true) { Code = o as string };
         }
         private bool CanGenerateBarcode(object o)
@@ -531,7 +545,7 @@ namespace UserControls.ViewModels.Managers
 
                     if (currentProduct.MinQuantity != null) productModel.MinQuantity = currentProduct.MinQuantity;
 
-                    if (currentProduct.TypeOfTaxes != (default(TypeOfTaxes))) productModel.TypeOfTaxes = currentProduct.TypeOfTaxes;
+                    if (currentProduct.TypeOfTaxesValue != 0) productModel.TypeOfTaxesValue = currentProduct.TypeOfTaxesValue;
                     if (currentProduct.ExpiryDays != null) productModel.ExpiryDays = currentProduct.ExpiryDays;
                     OnEditProduct(productModel);
                 }
@@ -710,6 +724,16 @@ namespace UserControls.ViewModels.Managers
             });
         }
 
+        public override void Dispose()
+        {
+
+            _filterTimer.Stop();
+            _filterTimer.Tick -= OnFilterFimerTick;
+            _productItems.CollectionChanged -= OnProductsChanged;
+            ApplicationManager.Instance.CashProvider.ProductUpdated -= OnUpdate;
+
+            base.Dispose();
+        }
         #endregion
 
         #region Product Commands
@@ -754,6 +778,7 @@ namespace UserControls.ViewModels.Managers
         #region External properties
         public string ChangeProductActivityDescription { get { return Product != null && Product.IsEnabled ? "Պասիվացում" : "Ակտիվացում"; } }
         public List<IEcrDepartment> EcrDepartments { get; private set; }
+
         #endregion
 
         #region Constructors

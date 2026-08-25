@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System;
+using System.Windows;
 using System.Windows.Input;
 using System.Xml.Serialization;
 using ES.Common.Helpers;
@@ -34,8 +35,8 @@ namespace ES.Common.ViewModels.Base
             CanFloat = true;
         }
     }
-    
-    public class DocumentViewModel : DocumentViewModelBase
+
+    public class DocumentViewModel : DocumentViewModelBase, IDisposable
     {
         #region Internal properties
         private bool _isPrintPreviewMode;
@@ -83,32 +84,6 @@ namespace ES.Common.ViewModels.Base
 
         #endregion Events
 
-        #region Internal methods
-        protected void SendTextToFocusedElement(string text, bool useReturnKey = true)
-        {
-            var target = Keyboard.FocusedElement;
-            var routedEvent = TextCompositionManager.TextInputEvent;
-
-            target.RaiseEvent(
-              new TextCompositionEventArgs(
-                InputManager.Current.PrimaryKeyboardDevice,
-                new TextComposition(InputManager.Current, target, text))
-              { RoutedEvent = routedEvent }
-            );
-            if (useReturnKey)
-            {
-                KeyEventArgs ke = new KeyEventArgs(Keyboard.PrimaryDevice, Keyboard.PrimaryDevice.ActiveSource, 50, Key.Enter)
-                {
-                    RoutedEvent = UIElement.KeyDownEvent,
-                    Handled = true
-                };
-
-                InputManager.Current.ProcessInput(ke);
-            }
-
-        }
-        #endregion Internal methods
-
         [XmlIgnore]
         public override bool IsActive
         {
@@ -124,9 +99,41 @@ namespace ES.Common.ViewModels.Base
         }
         public delegate void ActiveTabChanged(DocumentViewModel document, ActivityChangedEventArgs e);
         public event ActiveTabChanged ActiveTabChangedEvent;
+
+        public virtual void Dispose()
+        {
+            
+        }
         private void OnActiveTabChanges(DocumentViewModel document)
         {
             if (ActiveTabChangedEvent != null) ActiveTabChangedEvent(document, new ActivityChangedEventArgs(IsActive));
         }
+
+        #region Internal methods
+        protected void SendTextToFocusedElement(string text, bool useReturnKey = true)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+
+            var target = Keyboard.FocusedElement;
+            var routedEvent = TextCompositionManager.TextInputEvent;
+
+            RoutedEventArgs routedEventArgs = new TextCompositionEventArgs(InputManager.Current.PrimaryKeyboardDevice, new TextComposition(InputManager.Current, target, text));
+            routedEventArgs.RoutedEvent = routedEvent;
+
+            target.RaiseEvent(routedEventArgs);
+
+            if (useReturnKey)
+            {
+                KeyEventArgs ke = new KeyEventArgs(Keyboard.PrimaryDevice, Keyboard.PrimaryDevice.ActiveSource, 50, Key.Enter)
+                {
+                    RoutedEvent = UIElement.KeyDownEvent,
+                    Handled = true
+                };
+
+                InputManager.Current.ProcessInput(ke);
+            }
+
+        }
+        #endregion Internal methods
     }
 }

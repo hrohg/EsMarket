@@ -44,9 +44,10 @@
                 <MenuItem Header="Մատակարար" Command="{Binding ProcessingProductsProvidersCommand}"/>
                 <MenuItem Header="Շրջանառություն" Command="{Binding ProcessingProductsDataCommand}"/>
                 <MenuItem Header="Ըստ ապրանքի" Command="{Binding ProcessingProductsDataPerProductCommand}"/>
+                <MenuItem Header="Ըստ մատակարարի" Command="{Binding ProcessingProductsDataByProviderCommand}"/>
             </MenuItem>
             <MenuItem Header="Արտահանել">
-                <MenuItem Header="Պատվեր" Command="{Binding ExportProcessingProductDataCommand}"/>
+                <MenuItem Header="Պատվեր" Command="{Binding ExportProcessingProductDataCommand}" CommandParameter="{x:Static enums:ViewInvoicesEnum.None}"/>
                 <MenuItem Header="Ըստ մատակարարի" Command="{Binding ExportProcessingProductDataCommand}" CommandParameter="{x:Static enums:ViewInvoicesEnum.ByPartner}"/>
             </MenuItem>
         </Menu>

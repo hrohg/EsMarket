@@ -76,7 +76,7 @@ namespace UserControls.ViewModels.Reports.Orders
                     report = ProductsManager.GetProductOrderByProduct();
                     if (report == null || report.Count == 0)
                     {
-                        MessageManager.ShowMessage("Նշված տվյալներով պատվեր չի հայտնաբերվել");
+                        MessageManager.ShowMessage("Նշված տվյալներով պատվեր չի հայտնաբերվել", "Պատվեր");
                         UpdateCompleted(false);
                         return;
                     }
@@ -92,7 +92,7 @@ namespace UserControls.ViewModels.Reports.Orders
                     report = ProductsManager.GetProductOrderByBrands(brands, ApplicationManager.Instance.GetMember.Id);
                     if (report == null || report.Count == 0)
                     {
-                        MessageManager.ShowMessage("Նշված տվյալներով պատվեր չի հայտնաբերվել");
+                        MessageManager.ShowMessage("Նշված տվյալներով պատվեր չի հայտնաբերվել", "Պատվեր");
                         UpdateCompleted(false);
                         return;
                     }

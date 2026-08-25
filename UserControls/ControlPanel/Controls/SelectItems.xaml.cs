@@ -96,11 +96,13 @@ namespace UserControls.ControlPanel.Controls
                     break;
             }
         }
-        private void LvItems_MouseDoubleClick(object sender, EventArgs e)
+        private void LvItems_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (e.ChangedButton != MouseButton.Left) return;
+            e.Handled = true;
             BtnAccept_Click(null, null);
         }
-        #endregion
+        #endregion        
     }
 
     public class ItemsToSelect

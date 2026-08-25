@@ -92,22 +92,22 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <GroupBox Grid.Column="0" Header="Գումար" FontWeight="Bold" HorizontalAlignment="Right">
-                    <TextBox Text="{Binding Invoice.Total, Mode=OneWay, StringFormat={}{0:#,0}}" IsReadOnly="True" MinWidth="200"  Height="100" FontSize="72" Foreground="Red" HorizontalContentAlignment="Right"/>
+                    <TextBox Text="{Binding Invoice.Total, Mode=OneWay, StringFormat={}{0:#,0}}" IsReadOnly="True" MinWidth="200"  Height="100" FontSize="60" Foreground="Red" HorizontalContentAlignment="Right"/>
                 </GroupBox>
                 <GroupBox Grid.Column="1" Header="Զեղչ" FontWeight="Bold" HorizontalAlignment="Right">
-                    <TextBox Text="{Binding Invoice.DiscountAmount, Mode=OneWay, StringFormat={}{0:#,0}}" IsReadOnly="True" MinWidth="200"  Height="100" FontSize="72" HorizontalContentAlignment="Right"/>
+                    <TextBox Text="{Binding Invoice.DiscountAmount, Mode=OneWay, StringFormat={}{0:#,0}}" IsReadOnly="True" MinWidth="200"  Height="100" FontSize="60" HorizontalContentAlignment="Right"/>
                 </GroupBox>
                 <GroupBox Grid.Column="2" Header="Կանխիկ" FontWeight="Bold" HorizontalAlignment="Right">
-                    <TextBox Text="{Binding InvoicePaid.Paid, Mode=OneWay, StringFormat={}{0:#,0}}" IsReadOnly="True" MinWidth="200"  Height="100" FontSize="72" HorizontalContentAlignment="Right"/>
+                    <TextBox Text="{Binding InvoicePaid.Paid, Mode=OneWay, StringFormat={}{0:#,0}}" IsReadOnly="True" MinWidth="200"  Height="100" FontSize="60" HorizontalContentAlignment="Right"/>
                 </GroupBox>
                 <GroupBox Grid.Column="3" Header="Մանր" FontWeight="Bold" HorizontalAlignment="Right">
-                    <TextBox Text="{Binding InvoicePaid.Change, Mode=OneWay, StringFormat={}{0:#,0}}" IsReadOnly="True" MinWidth="200"  Height="100" FontSize="72" Foreground="Green" HorizontalContentAlignment="Right"/>
+                    <TextBox Text="{Binding InvoicePaid.Change, Mode=OneWay, StringFormat={}{0:#,0}}" IsReadOnly="True" MinWidth="200"  Height="100" FontSize="60" Foreground="Green" HorizontalContentAlignment="Right"/>
                 </GroupBox>
             </Grid>
         </Grid>
     </DataTemplate>
 
-    <DataTemplate x:Key="PackingListForSallerViewModel" DataType="{x:Type invoices:PackingListForSallerViewModel}">
+    <DataTemplate DataType="{x:Type invoices:PackingListForSallerViewModel}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>

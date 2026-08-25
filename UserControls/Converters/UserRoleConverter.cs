@@ -21,12 +21,27 @@ namespace UserControls.Converters
             throw new Exception("Invalid call - one way only");
         }
     }
+    public class RoleAccesssibilityConverter : IValueConverter
+    {
+        public object Convert(Object value, Type targetType, Object parameter, CultureInfo culture)
+        {
+            var type = (UserRoleEnum)value;
+            return ApplicationManager.IsInRole(type) || 
+                ApplicationManager.IsInRole(UserRoleEnum.Moderator) || 
+                (ApplicationManager.IsInRole(UserRoleEnum.Director) && type != UserRoleEnum.Admin && type != UserRoleEnum.Moderator);
+        }
+
+        public Object ConvertBack(Object value, Type targetType, Object parameter, CultureInfo culture)
+        {
+            throw new Exception("Invalid call - one way only");
+        }
+    }
 
     public class UserRoleToBoolMultiValueConverter : IMultiValueConverter
     {
         public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
         {
-            return values.Any(value => ApplicationManager.IsInRole((UserRoleEnum) value));
+            return values.Any(value => ApplicationManager.IsInRole((UserRoleEnum)value));
         }
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
@@ -40,7 +55,7 @@ namespace UserControls.Converters
         public Object Convert(Object value, Type targetType, Object parameter, CultureInfo culture)
         {
             var type = (UserRoleEnum?)parameter;
-            return ApplicationManager.IsInRole(type)?Visibility.Visible:Visibility.Collapsed;
+            return ApplicationManager.IsInRole(type) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public Object ConvertBack(Object value, Type targetType, Object parameter, CultureInfo culture)

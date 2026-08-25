@@ -15,6 +15,7 @@
         xmlns:behaviors1="clr-namespace:Xceed.Wpf.AvalonDock.ExtendedAvalonDock.Behaviors;assembly=Xceed.Wpf.AvalonDock"
         xmlns:controls="clr-namespace:Xceed.Wpf.AvalonDock.ExtendedAvalonDock.Controls;assembly=Xceed.Wpf.AvalonDock"
         xmlns:helpers="clr-namespace:Xceed.Wpf.AvalonDock.ExtendedAvalonDock.Helpers;assembly=Xceed.Wpf.AvalonDock"
+        xmlns:managers="clr-namespace:ES.Market.Managers"
         Title="ES Market - Վաճառք" MinHeight="600" MinWidth="800" Closing="WinShop_Closing"
         WindowState="Maximized" WindowStartupLocation="CenterScreen"
         Icon="pack://application:,,,/Shared;component/Images/shopping_cart.Ico">
@@ -57,17 +58,23 @@
             <Menu Grid.Column="1" Margin="1 0" VerticalAlignment="Top" Name="MenuShop" FontSize="11" Height="20">
 
                 <!--Admin-->
-                <MenuItem Header="Admin"  
+                <MenuItem Header="Admin"
                           IsEnabled="{Binding Converter={StaticResource UserRoleToBoolConverter}, ConverterParameter={x:Static enumerations1:UserRoleEnum.Admin}}"
                           Visibility="{Binding RelativeSource={RelativeSource Self}, Path=IsEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
                     <MenuItem.Icon>
                         <Image Height="16" Width="16" Source="pack://application:,,,/Shared;component/Images/Safe.ico"/>
                     </MenuItem.Icon>
-                    <MenuItem Header="Պահեստների խմբագրում" Command="{Binding ManageStockesCommand}"/>
-                    <MenuItem Header="Դրամարկղների խմբագրում" Command="{Binding ManageCashDesksCommand}"/>
+                    <MenuItem Header="Խմբագրում">
+                        <MenuItem Header="Պահեստների խմբագրում" Command="{Binding ManageStockesCommand}"/>
+                        <MenuItem Header="Պահեստի հեռացում" Command="{Binding RemoveStockesCommand}"/>
+                        <Separator/>
+                        <MenuItem Header="Դրամարկղների խմբագրում" Command="{Binding ManageCashDesksCommand}"/>
+                        <MenuItem Header="Դրամարկղի հեռացում" Command="{Binding RemoveCashDesksCommand}"/>
+                    </MenuItem>
                     <MenuItem Header="DB Management">
                         <MenuItem Header="Հատուկ գործողություն" Click="MiExecute_Click" IsEnabled="true"/>
                         <MenuItem Header="Ապրանքների բեռնում" Command="{Binding ImportProductsCommand}"/>
+                        <MenuItem Header="Վերահասցեավորում" Command="{Binding ReassignmentCommand}"/>
                     </MenuItem>
                     <Separator/>
                     <MenuItem Header="Թարմացում">
@@ -132,12 +139,13 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.SaleInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.New}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
-                        <MenuItem Header="Սևագիր" 
-                                  Command="{Binding GetInvoicesCommand}">
+
+                        <Separator/>
+                        <MenuItem Header="Սևագիր" Command="{Binding GetInvoicesCommand}">
                             <MenuItem.Icon>
                                 <Image Height="16" Width="16" Source="pack://application:,,,/Shared;component/Images/review.png"/>
                             </MenuItem.Icon>
@@ -145,10 +153,28 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.SaleInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Draft}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.BigCount}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.BigCount}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
+                        <MenuItem Header="Հեռացնել" Command="{Binding RemoveInvoicesCommand}" Visibility="{Binding Converter={StaticResource BoolToVisibilityConverter}, Path=IsEnabled}">
+                            <!--<MenuItem.Icon>
+                                <Image Height="16" Width="16" Source="pack://application:,,,/Shared;component/Images/review.png"/>
+                            </MenuItem.Icon>-->
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SaleManager}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
+                            <MenuItem.CommandParameter>
+                                <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
+                                    <Binding Source="{x:Static managers1:InvoiceTypeEnum.SaleInvoice}"  Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:InvoiceState.Draft}" Mode="OneWay"/>
+                                </MultiBinding>
+                            </MenuItem.CommandParameter>
+                        </MenuItem>
+                        <Separator/>
+
                         <MenuItem Header="Ապրանքագրեր" 
                                   Command="{Binding GetInvoicesCommand}">
                             <MenuItem.Icon>
@@ -158,7 +184,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.SaleInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Approved}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -171,7 +197,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.SaleInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Approved}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.SmallCount}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.SmallCount}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -186,7 +212,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.PurchaseInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.New}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                             <MenuItem.Icon>
@@ -198,7 +224,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.PurchaseInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Draft}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.BigCount}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.BigCount}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                             <MenuItem.Icon>
@@ -210,7 +236,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.PurchaseInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Approved}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                             <MenuItem.Icon>
@@ -222,7 +248,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.PurchaseInvoice}"  Mode="OneWay" />
                                     <Binding Source="{x:Static managers1:InvoiceState.Approved}" Mode="OneWay" />
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.SmallCount}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.SmallCount}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                             <MenuItem.Icon>
@@ -243,7 +269,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.MoveInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.New}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -252,7 +278,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.MoveInvoice}"  Mode="OneWay" />
                                     <Binding Source="{x:Static managers1:InvoiceState.Draft}" Mode="OneWay" />
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.BigCount}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.BigCount}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                             <MenuItem.Icon>
@@ -267,7 +293,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.MoveInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Approved}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -279,7 +305,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.MoveInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Approved}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.SmallCount}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.SmallCount}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -301,7 +327,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.InventoryWriteOff}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.New}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -313,7 +339,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.PurchaseInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.New}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -325,7 +351,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.Statements}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Draft}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.BigCount}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.BigCount}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -337,7 +363,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.Statements}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Approved}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -349,7 +375,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.ReturnFrom}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.New}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -358,7 +384,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.ReturnTo}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.New}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
                         </MenuItem>
@@ -368,7 +394,7 @@
                             <MultiBinding Converter="{StaticResource GetInvoiceParameterConverter}">
                                 <Binding Source="{x:Static managers1:InvoiceTypeEnum.Statements}"  Mode="OneWay" />
                                 <Binding Source="{x:Static managers1:InvoiceState.Draft}" Mode="OneWay" />
-                                <Binding Source="{x:Static managers1:MaxInvocieCount.BigCount}" Mode="OneWay"/>
+                                <Binding Source="{x:Static managers1:MaxInvoiceCount.BigCount}" Mode="OneWay"/>
                             </MultiBinding>
                         </MenuItem.CommandParameter>
                         <MenuItem.Icon>
@@ -416,7 +442,7 @@
                     <MenuItem Header="Հաշիվ" Visibility="{Binding RelativeSource={RelativeSource Self}, Path=IsEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
                         <MenuItem.IsEnabled>
                             <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
-                                <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                <Binding Source="{x:Static enumerations1:UserRoleEnum.Cashier}"/>
                                 <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
                             </MultiBinding>
                         </MenuItem.IsEnabled>
@@ -424,6 +450,12 @@
                             <Image Height="15" Width="15" Source="pack://application:,,,/Shared;component/Images/Cash-register.png"/>
                         </MenuItem.Icon>
                         <MenuItem Header="Դեբիտորական, կրեդիտորական պարտքերի դիտում">
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
                             <MenuItem Header="Ըստ պատվիրատուների" Click="MiDebitByPartners_Click"/>
                             <MenuItem Header="Մանրամասն" Click ="MiDebitDetile_Click"/>
                             <MenuItem Header="Դեբիտորական պարտքի դիտում ըստ պատվիրատուների" Command ="{Binding ViewAccountingRepaymentByPartnersCommand}"/>
@@ -451,31 +483,89 @@
                         </MenuItem>
                         <Separator />
                         <MenuItem Header="1 Ոչ ընթացիկ ակտիվներ">
-
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
                         </MenuItem>
                         <MenuItem Header="2 Ընթացիկ ակտիվներ">
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
                             <MenuItem Header="221 Դեբիտորական պարտքի մարում" Command="{Binding AccountingActionCommand}" CommandParameter="{x:Static enums:AccountingPlanEnum.AccountingReceivable}"/>
                             <MenuItem Header="224 Տրված ընթացիկ կանխավճարներ" Command="{Binding AccountingActionCommand}" CommandParameter="{x:Static enums:AccountingPlanEnum.Prepayments}"/>
                             <MenuItem Header="251 Գումարի փոխանցում դրամարկղում" Click="MiTransferIntoCashDesk_Click"/>
                         </MenuItem>
                         <MenuItem Header="3 Սեփական կապիտալ">
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
                             <MenuItem Header="311 Կանոնադրական կապիտալի համալրում" Click="MiAddEquityBase_Click"/>
                         </MenuItem>
-                        <MenuItem Header="4 Ոչ ընթացիկ պարտավորություններ"></MenuItem>
+                        <MenuItem Header="4 Ոչ ընթացիկ պարտավորություններ">
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
+                        </MenuItem>
                         <MenuItem Header="5 Ընթացիկ պարտավորություններ">
                             <MenuItem Header="521 Կրեդիտորական պարտքերի մարում" Command="{Binding AccountingActionCommand}" CommandParameter="{x:Static enums:AccountingPlanEnum.PurchasePayables}"/>
-                            <MenuItem Header="523 Ստացված կանխավճարներ" Command="{Binding AccountingActionCommand}" CommandParameter="{x:Static enums:AccountingPlanEnum.ReceivedInAdvance}"/>
+                            <MenuItem Header="523 Ստացված կանխավճարներ" Command="{Binding AccountingActionCommand}" CommandParameter="{x:Static enums:AccountingPlanEnum.ReceivedInAdvance}">
+                                <MenuItem.IsEnabled>
+                                    <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                        <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                        <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                    </MultiBinding>
+                                </MenuItem.IsEnabled>
+                            </MenuItem>
                         </MenuItem>
-                        <MenuItem Header="6 Եկամուտներ"></MenuItem>
+                        <MenuItem Header="6 Եկամուտներ">
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
+                        </MenuItem>
                         <MenuItem Header="7 Ծախսեր">
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
                             <MenuItem Header="712 Իրացման ծախսեր" Click="MiCostOfSales_Click" >
                                 <MenuItem Header="Աշխատավարձ" Click="MiCostOfSales_Salary_Click" />
                             </MenuItem>
                             <MenuItem Header="713 Վարչական ծախսեր"/>
                             <MenuItem Header="714 Գործառնական այլ ծախսեր"/>
                         </MenuItem>
-                        <MenuItem Header="8 Կառավարչական հաշվառման հաշիվներ"></MenuItem>
-                        <MenuItem Header="9 Արտահաշվեկշռային հաշիվներ"></MenuItem>
+                        <MenuItem Header="8 Կառավարչական հաշվառման հաշիվներ">
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
+                        </MenuItem>
+                        <MenuItem Header="9 Արտահաշվեկշռային հաշիվներ">
+                            <MenuItem.IsEnabled>
+                                <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorCashier}"/>
+                                    <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
+                                </MultiBinding>
+                            </MenuItem.IsEnabled>
+                        </MenuItem>
                         <Separator/>
                         <MenuItem Header="Այլ">
                             <MenuItem Header="Դեբիտորական և կրեդիտորական պարտքի փոխադարձ մարում" Command ="{Binding AccountingActionCommand}" CommandParameter="{x:Static enums:AccountingPlanEnum.BalanceDebetCredit}">
@@ -556,7 +646,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvocieByConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.SaleInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.All}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.BigCount}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.BigCount}" Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:OrderInvoiceBy.ApprovedDate}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
@@ -566,7 +656,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvocieByConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.MoveInvoice}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.All}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.BigCount}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.BigCount}" Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:OrderInvoiceBy.ApprovedDate}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
@@ -577,7 +667,7 @@
                                     <MultiBinding Converter="{StaticResource GetInvocieByConverter}">
                                         <Binding Source="{x:Static managers1:InvoiceTypeEnum.PurchaseInvoice}"  Mode="OneWay"/>
                                         <Binding Source="{x:Static managers1:InvoiceState.All}" Mode="OneWay"/>
-                                        <Binding Source="{x:Static managers1:MaxInvocieCount.BigCount}" Mode="OneWay"/>
+                                        <Binding Source="{x:Static managers1:MaxInvoiceCount.BigCount}" Mode="OneWay"/>
                                         <Binding Source="{x:Static managers1:OrderInvoiceBy.ApprovedDate}" Mode="OneWay"/>
                                     </MultiBinding>
                                 </MenuItem.CommandParameter>
@@ -587,7 +677,7 @@
                                     <MultiBinding Converter="{StaticResource GetInvocieByConverter}">
                                         <Binding Source="{x:Static managers1:InvoiceTypeEnum.PurchaseInvoice}"  Mode="OneWay"/>
                                         <Binding Source="{x:Static managers1:InvoiceState.All}" Mode="OneWay"/>
-                                        <Binding Source="{x:Static managers1:MaxInvocieCount.BigCount}" Mode="OneWay"/>
+                                        <Binding Source="{x:Static managers1:MaxInvoiceCount.BigCount}" Mode="OneWay"/>
                                         <Binding Source="{x:Static managers1:OrderInvoiceBy.Approver}" Mode="OneWay"/>
                                     </MultiBinding>
                                 </MenuItem.CommandParameter>
@@ -598,7 +688,7 @@
                                 <MultiBinding Converter="{StaticResource GetInvocieByConverter}">
                                     <Binding Source="{x:Static managers1:InvoiceTypeEnum.Statements}"  Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:InvoiceState.Approved}" Mode="OneWay"/>
-                                    <Binding Source="{x:Static managers1:MaxInvocieCount.All}" Mode="OneWay"/>
+                                    <Binding Source="{x:Static managers1:MaxInvoiceCount.All}" Mode="OneWay"/>
                                     <Binding Source="{x:Static managers1:OrderInvoiceBy.ApprovedDate}" Mode="OneWay"/>
                                 </MultiBinding>
                             </MenuItem.CommandParameter>
@@ -910,6 +1000,8 @@
                     <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
                         <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
                         <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorManager}"/>
+                        <Binding Source="{x:Static enumerations1:UserRoleEnum.DatabaseManager}"/>
+                        <Binding Source="{x:Static enumerations1:UserRoleEnum.DatabaseOperator}"/>
                         <Binding Source="{x:Static enumerations1:UserRoleEnum.Admin}"/>
                         <Binding Source="{x:Static enumerations1:UserRoleEnum.Moderator}"/>
                     </MultiBinding>
@@ -921,6 +1013,8 @@
                         <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
                             <Binding Source="{x:Static enumerations1:UserRoleEnum.Director}"/>
                             <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorManager}"/>
+                            <Binding Source="{x:Static enumerations1:UserRoleEnum.DatabaseManager}"/>
+                            <Binding Source="{x:Static enumerations1:UserRoleEnum.DatabaseOperator}"/>
                             <Binding Source="{x:Static enumerations1:UserRoleEnum.Admin}"/>
                             <Binding Source="{x:Static enumerations1:UserRoleEnum.Moderator}"/>
                         </MultiBinding>
@@ -960,12 +1054,12 @@
 
                     <Separator/>
 
-                    <MenuItem Header="Ադմինիստրատիվ դրույթներ"
-                              Visibility="{Binding RelativeSource={RelativeSource Self}, Path=IsEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <MenuItem Header="Տվյալների շտեմարան" Visibility="{Binding RelativeSource={RelativeSource Self}, Path=IsEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
                         <MenuItem.IsEnabled>
                             <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
-                                <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorManager}"/>
                                 <Binding Source="{x:Static enumerations1:UserRoleEnum.Moderator}"/>
+                                <Binding Source="{x:Static enumerations1:UserRoleEnum.DatabaseManager}"/>
+                                <Binding Source="{x:Static enumerations1:UserRoleEnum.DatabaseOperator}"/>
                             </MultiBinding>
                         </MenuItem.IsEnabled>
                         <MenuItem Header="Տվյալների կրկնօրինակի ստեղծում"
@@ -976,9 +1070,10 @@
                                   Command="{Binding RestoreServerDataCommand}"
                                   Visibility="{Binding RelativeSource={RelativeSource Self}, Path=IsEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
                         </MenuItem>
+                        <Separator/>
+                        <MenuItem Header="Տվյալների մաքրում" Command="{Binding CleanDataCommand}"  Visibility="{Binding RelativeSource={RelativeSource Self}, Path=IsEnabled, Converter={StaticResource BoolToVisibilityConverter}}" />
                     </MenuItem>
-
-                    <MenuItem Header="Հաշվառման դրույթներ" >
+                    <MenuItem Header="Հաշվառման դրույթներ">
                         <MenuItem.IsEnabled>
                             <MultiBinding Converter="{StaticResource UserRoleToBoolMultiValueConverter}">
                                 <Binding Source="{x:Static enumerations1:UserRoleEnum.SeniorManager}"/>
@@ -1175,6 +1270,7 @@
                         <controls1:PanesStyleSelector.TabStyle>
                             <Style TargetType="{x:Type xcad:LayoutAnchorableItem}">
                                 <Setter Property="Visibility" Value="{Binding Model.IsVisible, Converter={StaticResource BoolToVisibilityConverter}, Mode=TwoWay}"/>
+                                <Setter Property="CanHide" Value="{Binding Model.CanHide}"/>
                             </Style>
 
                         </controls1:PanesStyleSelector.TabStyle>
@@ -1230,7 +1326,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Grid Grid.Column="1">
-                    <TextBlock Text="{Binding LogViewModel.CurrentLog.Message}" Foreground="Blue" Margin="10 0 0 0"/>
+                    <TextBlock Text="{Binding LogViewModel.CurrentLog.Message}" Foreground="Blue" Margin="10 0 0 0" VerticalAlignment="Center"/>
                 </Grid>
                 <ProgressBar Grid.Column="2" IsIndeterminate="True" Value="{Binding ProcessingProgressValue, Mode=OneWay}" Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}" ToolTip="{Binding ProcessDescription}" Background="#F5F5F5" Margin="3"/>
                 <TextBlock  Grid.Column="2" Text="{Binding ProcessingProgressValue, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Black" Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}"/>

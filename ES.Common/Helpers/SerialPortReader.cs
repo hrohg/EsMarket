@@ -63,20 +63,23 @@ namespace ES.Common.Helpers
             }
             catch (Exception ex) { MessageManager.OnMessage(ex.ToString()); listenSerialPort = false; SerialPort.Close(); }
         }
+
         private void DataReceivedHandler(object sender, SerialDataReceivedEventArgs e)
         {
             SerialPort sp = sender as SerialPort;
-            if (sender != null)
+            if (sp == null) return;
+
+            try
             {
-                try
+                string indata = sp.ReadExisting().Trim();
+                DispatcherWrapper.Instance.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
                 {
-                    string indata = sp.ReadExisting().Trim();
                     _dataReceivedCallback(indata);
-                }
-                catch(Exception ex)
-                {
-                    MessageManager.OnMessage(ex.ToString());
-                }
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageManager.OnMessage(ex.ToString());
             }
         }
 

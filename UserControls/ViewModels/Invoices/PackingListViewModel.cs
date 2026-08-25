@@ -55,6 +55,7 @@ namespace UserControls.ViewModels.Invoices
             switch (exportTo)
             {
                 case ExportImportEnum.AccDocXml:
+                    InvoicesManager.ExportInvoiceToXmlStockTransferAccDoc(Invoice, InvoiceItems.OrderBy(i => i.DisplayOrder).ToList());
                     break;
                 case ExportImportEnum.Xml:
                     InvoicesManager.ExportShippingProductsInvoiceToXml(Invoice, InvoiceItems.ToList());

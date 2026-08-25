@@ -30,7 +30,7 @@ namespace DatabaseManagement
             {
                 Title = "Backup File",
                 RestoreDirectory = true,
-                Filter = "Realtor Bakup Files (*.esm)|*.esm",
+                Filter = "ES-market backup Files (*.besm)|*.besm",
                 AddExtension = true
             };
 
@@ -63,9 +63,9 @@ namespace DatabaseManagement
             Cursor = Cursors.Wait;
 
             string errorMessage = string.Empty;
-            if (backupFilePath.EndsWith(".esm"))
+            if (backupFilePath.EndsWith(".besm"))
             {
-                backupFilePath = backupFilePath.Replace(".esm", ".bak");
+                backupFilePath = backupFilePath.Replace(".besm", ".bak");
             }
 
             //if (!Session.Inst.BEManager.CreateDatabaseBackup(backupFilePath, DatabaseManager.GetConnectionString(), ref errorMessage))
@@ -101,7 +101,7 @@ namespace DatabaseManagement
             }
             catch (Exception ex)
             {
-                MessageManager.ShowMessage(ex.Message);
+                MessageManager.ShowMessage(ex.Message, "Տվյալների պահուստավորում");
             }
         }
 
@@ -130,15 +130,15 @@ namespace DatabaseManagement
             if (string.IsNullOrEmpty(filePath))
             {
                 System.Windows.Forms.OpenFileDialog dialog = new System.Windows.Forms.OpenFileDialog
-                                                                {
-                                                                    CheckFileExists = true,
-                                                                    Filter = "Rieltor Archive Files|*.esl",
-                                                                    InitialDirectory =
+                {
+                    CheckFileExists = true,
+                    Filter = "Rieltor Archive Files|*.esl",
+                    InitialDirectory =
                                                                     Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location),
-                                                                    Multiselect = false,
-                                                                    RestoreDirectory = true,
-                                                                    Title = "SelectArchive"
-                                                                };
+                    Multiselect = false,
+                    RestoreDirectory = true,
+                    Title = "SelectArchive"
+                };
                 if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
                 {
                     filePath = dialog.FileName;
@@ -188,7 +188,7 @@ namespace DatabaseManagement
                 //    }
                 //}
                 Cursor = null;
-                MessageManager.ShowMessage("OK");
+                MessageManager.ShowMessage("OK", "Տվյալների վերականգնում");
             }
             catch
             {

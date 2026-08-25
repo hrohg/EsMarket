@@ -1,16 +1,4 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Windows;
-using System.Windows.Data;
-using System.Windows.Input;
-using System.Windows.Threading;
-using System.Xml.Serialization;
-using CashReg.Models;
+﻿using CashReg.Models;
 using ES.Business.ExcelManager;
 using ES.Business.FileManager;
 using ES.Business.Helpers;
@@ -21,8 +9,24 @@ using ES.Common.Helpers;
 using ES.Common.Managers;
 using ES.Common.Models;
 using ES.Data.Enumerations;
+using ES.Data.Helper;
 using ES.Data.Models;
+using ES.DataAccess.Models;
+using QRCoder;
 using Shared.Helpers;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Threading;
+using System.Xml.Serialization;
 using UserControls.Helpers;
 using UserControls.Views.ReceiptTickets.Views;
 using ExcelImportManager = ES.Business.ExcelManager.ExcelImportManager;
@@ -94,7 +98,7 @@ namespace UserControls.ViewModels.Invoices
             {
                 if (Invoice.IsApproved) base.IsModified = false;
                 else base.IsModified = value;
-                DisposeTimer();
+
                 if (IsModified)
                 {
                     OnAutoSaveAsync();
@@ -154,14 +158,14 @@ namespace UserControls.ViewModels.Invoices
             set
             {
                 _invoiceItem = value;
-                Code = InvoiceItem.Code;
+                Code = InvoiceItem != null ? InvoiceItem.Code : string.Empty;
+
                 RaisePropertyChanged(() => InvoiceItem);
                 RaisePropertyChanged(() => DenyChangePrice);
                 RaisePropertyChanged(() => IsExpiring);
                 RaisePropertyChanged(() => IsInvoiceItemEnabled);
             }
         }
-
 
         private InvoiceItemsModel _selectedInvoiceItem;
 
@@ -310,6 +314,8 @@ namespace UserControls.ViewModels.Invoices
             CleanInvoiceIemsCommand = new RelayCommand(OnCleanInvoiceItems, CanCleanInvoiceItems);
             ImportInvoiceCommand = new RelayCommand<ExportImportEnum>(OnImportInvoice, CanImportInvoice);
 
+            // Paid commands
+            ExtendedPaymentCommand = new RelayCommand(OnExtendedPaiment, CanPaidInvoice);
         }
 
         protected override void OnInvoiceItemsPropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -323,10 +329,6 @@ namespace UserControls.ViewModels.Invoices
             RaisePropertyChanged(() => ProductCount);
         }
 
-        protected void SetDefaultPartner(PartnerModel partner)
-        {
-            Invoice.Partner = Partner = partner;
-        }
         protected virtual decimal GetProductPrice(ProductModel product)
 
         {
@@ -459,55 +461,99 @@ namespace UserControls.ViewModels.Invoices
 
         #region Auto save
 
-        private Timer _timer;
+        private const int AutoSaveDelayMilliseconds = 500;
+        // Serializes auto-save writes and deletes so they can never touch the file concurrently.
+        private readonly SemaphoreSlim _autoSaveLock = new SemaphoreSlim(1, 1);
+        private CancellationTokenSource _autoSaveCts;
+        // Id the auto-save file was last written under; Invoice can be replaced with a new Id (import, reload).
+        private Guid _autoSavedInvoiceId;
 
-        private void DisposeTimer()
-        {
-            if (_timer != null)
-            {
-                _timer.Dispose();
-                _timer = null;
-            }
-        }
-
-        private void TimerElapsed(object obj)
-        {
-            DisposeTimer();
-            OnAutoSave();
-        }
-
-        private void OnAutoSaveAsync()
+        private async void OnAutoSaveAsync()
         {
             if (Invoice.Id == Guid.Empty || Invoice.InvoiceTypeId == 0 || Invoice.IsApproved || !IsModified)
             {
-                DisposeTimer();
+                _autoSaveCts?.Cancel();
                 return;
             }
-            new Thread(() =>
-            {
-                if (IsModified)
-                {
-                    DisposeTimer();
-                    _timer = new Timer(TimerElapsed, null, 5000, Timeout.Infinite);
-                }
-            }).Start();
-        }
 
-        private void OnAutoSave()
-        {
-            lock (_sync)
+            _autoSaveCts?.Cancel();
+            var cts = new CancellationTokenSource();
+            _autoSaveCts = cts;
+            var token = cts.Token;
+
+            try
             {
-                InvoicesManager.AutoSaveInvoice(Invoice, InvoiceItems.ToList());
+                // Debounce: coalesce rapid consecutive modifications into a single write.
+                await Task.Delay(AutoSaveDelayMilliseconds, token);
+                await _autoSaveLock.WaitAsync(token);
+                try
+                {
+                    if (token.IsCancellationRequested) return;
+                    await Task.Run(() => OnAutoSave(token));
+                }
+                finally
+                {
+                    _autoSaveLock.Release();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Ignored: a newer auto-save or a delete superseded this one.
             }
         }
 
-        private void OnDeleteAutoSaveAsync()
+        private void OnAutoSave(CancellationToken token)
         {
-            new Thread(() =>
+            SerializableInvoice invoice;
+            lock (_sync)
             {
-                DisposeTimer();
+                if (token.IsCancellationRequested) return;
+                invoice = new SerializableInvoice(Invoice, InvoiceItems.ToList());
+            }
+
+            if (_autoSavedInvoiceId != Guid.Empty && _autoSavedInvoiceId != invoice.Invoice.Id)
+            {
+                InvoicesManager.RemoveAutoSaveInvoice(_autoSavedInvoiceId);
+            }
+
+            if (token.IsCancellationRequested) return;
+            if (InvoicesManager.AutoSaveInvoice(invoice))
+            {
+                _autoSavedInvoiceId = invoice.Invoice.Id;
+            }
+        }
+
+        private async void OnDeleteAutoSaveAsync()
+        {
+            _autoSaveCts?.Cancel();
+
+            try
+            {
+                await Task.Run(() => DeleteAutoSave());
+            }
+            catch (Exception)
+            {
+                // Deletion is best effort; a leftover file is re-offered on next start.
+            }
+        }
+
+        private void DeleteAutoSave()
+        {
+            _autoSaveCts?.Cancel();
+            if (!_autoSaveLock.Wait(TimeSpan.FromSeconds(3))) return;
+            try
+            {
                 InvoicesManager.RemoveAutoSaveInvoice(Invoice.Id);
-            }).Start();
+                if (_autoSavedInvoiceId != Guid.Empty && _autoSavedInvoiceId != Invoice.Id)
+                {
+                    InvoicesManager.RemoveAutoSaveInvoice(_autoSavedInvoiceId);
+                }
+                _autoSavedInvoiceId = Guid.Empty;
+            }
+            finally
+            {
+                _autoSaveLock.Release();
+            }
         }
 
         #endregion Auto save
@@ -678,7 +724,7 @@ namespace UserControls.ViewModels.Invoices
         {
             if (!CanAddInvoiceItem(null))
             {
-                MessageManager.ShowMessage("Ապրանքի ավելացումը հնարավոր չէ:");
+                MessageManager.ShowMessage("Ապրանքի ավելացումը հնարավոր չէ:", "Ապրանքի ավելացում");
                 return;
             }
 
@@ -692,15 +738,14 @@ namespace UserControls.ViewModels.Invoices
                 if (exInvoiceItem != null)
                 {
                     exInvoiceItem.Quantity += invoiceItem.Quantity;
-                    SelectedInvoiceItem = exInvoiceItem;
                 }
                 else
                 {
                     invoiceItem.DisplayOrder = (short)(InvoiceItems.Count + 1);
                     InvoiceItems.Insert(0, invoiceItem);
-                    SelectedInvoiceItem = invoiceItem;
                     exInvoiceItem = invoiceItem;
                 }
+                SelectedInvoiceItem = exInvoiceItem;
 
                 //Add emarks
                 foreach (var emark in eMarks)
@@ -711,6 +756,7 @@ namespace UserControls.ViewModels.Invoices
                         MessageBox.Show("Հսկիչ նշանը կրկնվում է: Խնդրում ենք կարդալ ապրանքի Հսկիչ նշանը:", "Հսկիչ նշանի սխալ");
                         eMark = GetInvoiceItemEMark(InvoiceItem.Description);
                     }
+
                     if (string.IsNullOrWhiteSpace(eMark)) continue;
                     exInvoiceItem.AdditionalData.EMarks.Add(eMark);
                 }
@@ -868,27 +914,30 @@ namespace UserControls.ViewModels.Invoices
             if (string.IsNullOrEmpty(code)) return null;
             var products = ProductsManager.GetProductsByCodeOrBarcode(code);
             decimal count = 0;
-            if (products == null && code.StartsWith("2") && code.Length == 13)
+            products = ProductsManager.GetProductsByCodeOrBarcode(code);
+            if (products.Count == 0)
             {
-                products = ProductsManager.GetProductsByCodeOrBarcode(code.Substring(2, 5));
-                count = HgConvert.ToDecimal(code.Substring(7, 5)) / 1000;
-            }
-            else if (code.Length > 16 && code.StartsWith("0"))
-            {
-                var barCode = EcrManager.GetBarcode(code);
-                MessageBox.Show(string.Format("կոդ {0} ", barCode));
-                var invoiceItem = GetInvoiceItem(barCode);
-                if (invoiceItem != null)
+                if (code.StartsWith("2") && code.Length == 13)
                 {
-                    if (InvoiceItems.Any(s => s.AdditionalData.EMarks.Contains(code)) || invoiceItem.AdditionalData.EMarks.Contains(code))
+                    products = ProductsManager.GetProductsByCodeOrBarcode(code.Substring(2, 5));
+                    count = HgConvert.ToDecimal(code.Substring(7, 5)) / 1000;
+                }
+                else if (code.Length > 16 && code.StartsWith("0"))
+                {
+                    var barCode = EcrManager.GetBarcode(code);
+                    //MessageBox.Show(string.Format("կոդ {0} ", barCode));
+                    var invoiceItem = GetInvoiceItem(barCode);
+                    if (invoiceItem != null)
                     {
-                        MessageBox.Show("Հսկիչ նշանը կրկնվում է: Խնդրում ենք կարդալ ապրանքի Հսկիչ նշանը:", "Հսկիչ նշանի սխալ");
+                        if (InvoiceItems.Any(s => s.AdditionalData.EMarks.Contains(code)) || invoiceItem.AdditionalData.EMarks.Contains(code))
+                        {
+                            MessageBox.Show("Հսկիչ նշանը կրկնվում է: Խնդրում ենք կարդալ ապրանքի Հսկիչ նշանը:", "Հսկիչ նշանի սխալ");
+                        }
+                        else { invoiceItem.AdditionalData.EMarks.Add(code); }
+                        return invoiceItem;
                     }
-                    else { invoiceItem.AdditionalData.EMarks.Add(code); }
-                    return invoiceItem;
                 }
             }
-
             var product = SelectItemsManager.SelectProduct(products).FirstOrDefault();
             if (product == null)
             {
@@ -948,25 +997,12 @@ namespace UserControls.ViewModels.Invoices
             {
                 return;
             }
-            var products = ProductsManager.GetProductsByCodeOrBarcode(code);
-            var product = SelectItemsManager.SelectProduct(products).FirstOrDefault();
 
-            InvoiceItem = new InvoiceItemsModel(Invoice, product);
+            List<ProductModel> products = null;
+            ProductModel product = null;
 
-            decimal? count = null;
-            if (product == null && code.StartsWith("2") && code.Length == 13)
-            {
-                products = ProductsManager.GetProductsByCodeOrBarcode(code.Substring(2, 5));
-                product = SelectItemsManager.SelectProduct(products).FirstOrDefault();
 
-                count = HgConvert.ToDecimal(code.Substring(7, 5)) / 1000;
-                if (product == null || !product.IsWeight)
-                {
-                    MessageManager.ShowMessage("Ապրանքը քաշային չէ:", "Ապրանքի անհամապատասխանություն");
-                    return;
-                }
-            }
-            else if (code.Length > 16 && code.StartsWith("0"))
+            if (code.Length > 16 && code.StartsWith("0"))
             {
                 var barcode = EcrManager.GetBarcode(code);
                 products = ProductsManager.GetProductsByCodeOrBarcode(barcode);
@@ -975,24 +1011,61 @@ namespace UserControls.ViewModels.Invoices
                 {
                     if (InvoiceItems.Any(s => s.AdditionalData.EMarks.Contains(code)))
                     {
-                        MessageBox.Show("Հսկիչ նշանը կրկնվում է: Խնդրում ենք կարդալ ապրանքի Հսկիչ նշանը:", "Հսկիչ նշանի սխալ");
+                        MessageBox.Show("Հսկիչ նշանը կրկնվում է: Խնդրում ենք կրկին կարդալ ապրանքի Հսկիչ նշանը:", "Հսկիչ նշանի սխալ", MessageBoxButton.OK, MessageBoxImage.Error);
                         return;
                     }
-                    InvoiceItem.AdditionalData.EMarks.Add(code);
-                    count = 1;
+                    else
+                    {
+                        InvoiceItem = new InvoiceItemsModel(Invoice, product) { Quantity = 1 };
+                        InvoiceItem.AdditionalData.EMarks.Add(code);
+                    }
+                }
+            }
+            else
+            {
+                products = ProductsManager.GetProductsByCodeOrBarcode(code);
+                product = SelectItemsManager.SelectProduct(products).FirstOrDefault();
+                if (product != null)
+                {
+                    InvoiceItem = new InvoiceItemsModel(Invoice, product);
+                }
+                else if (code.StartsWith("2") && code.Length == 13)
+                {
+                    products = ProductsManager.GetProductsByCodeOrBarcode(code.Substring(2, 5));
+                    product = SelectItemsManager.SelectProduct(products).FirstOrDefault();
+
+                    if (product == null)
+                    {
+                        MessageManager.ShowMessage("Ապրանք հայտնաբերված չէ: Ապրանքի կոդի և բարկոդի անհամապատասխանություն:", "Անհայտ ապրանք");
+                        return;
+                    }
+
+                    InvoiceItem = new InvoiceItemsModel(Invoice, product);
+
+                    if (product.IsWeight)
+                    {
+                        InvoiceItem.Quantity = HgConvert.ToDecimal(code.Substring(7, 5)) / 1000;
+                    }
+                    else if (product.Barcode != code)
+                    {
+                        InvoiceItem = null;
+                        MessageManager.ShowMessage("Ապրանքի անհամապատասխանություն: Ապրանքը քաշային չէ:", "Ապրանքի անհամապատասխանություն");
+                        return;
+                    }
                 }
             }
 
             if (product != null)
             {
                 InvoiceItem.Product = product;
-                InvoiceItem.Quantity = count;
+                //InvoiceItem.Quantity = count;
                 InvoiceItem.Price = GetProductPrice(product);
             }
             else
             {
                 MessageManager.OnMessage(string.Format("{0} կոդով ապրանք չի հայտնաբերվել:", code), MessageTypeEnum.Warning);
                 MessageManager.ShowMessage(string.Format("{0} կոդով ապրանք չի հայտնաբերվել:", code), "Սխալ կոդ");
+                InvoiceItem = new InvoiceItemsModel(Invoice, null);
             }
 
             RaisePropertyChanged(() => InvoiceItem);
@@ -1007,7 +1080,7 @@ namespace UserControls.ViewModels.Invoices
 
         public virtual bool CanAddInvoiceItem(object o)
         {
-            return Invoice.ApproveDate == null && InvoiceItem.Product != null && InvoiceItem.Code == InvoiceItem.Product.Code && !IsLoading;
+            return Invoice != null && Invoice.ApproveDate == null && InvoiceItem != null && InvoiceItem.Product != null && InvoiceItem.Code == InvoiceItem.Product.Code && !IsLoading;
         }
 
         protected virtual bool CanRemoveInvoiceItem(object o)
@@ -1153,12 +1226,12 @@ namespace UserControls.ViewModels.Invoices
                         if (!Save()) return false;
                         break;
                     case MessageBoxResult.No:
-                        if (ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller)) return false;
+                        if (!ApplicationManager.IsInRole(UserRoleEnum.Seller) && ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller)) return false;
                         break;
                     default:
                         throw new ArgumentOutOfRangeException();
                 }
-                OnDeleteAutoSaveAsync();
+                DeleteAutoSave();
             }
             return base.Close();
         }
@@ -1307,19 +1380,31 @@ namespace UserControls.ViewModels.Invoices
 
         public ICommand PaidInvoiceCommand
         {
-            get { return _paidInvoiceCommand ?? (_paidInvoiceCommand = new RelayCommand(OnPaidInvoice, CanPaidInvoice)); }
+            get { return _paidInvoiceCommand ?? (_paidInvoiceCommand = new RelayCommand(OnExtendedPaiment, CanPaidInvoice)); }
         }
 
         private bool CanPaidInvoice(object obj)
         {
             return !Invoice.IsApproved;
         }
-
-        protected virtual void OnPaidInvoice(object obj)
+        protected virtual void OnExtendedPaiment(object obj)
         {
-            InvoicePaid.Paid = Invoice.Total;
+            if (ExtendedPaymentViewModel == null)
+            {
+                ExtendedPaymentViewModel = new InvoicePaidViewModel(InvoicePaid, InvoicePaidClose);
+                RaisePropertyChanged(() => ExtendedPaymentViewModel);
+            }
+            IsExtendedPaymentOpen = true;
+            RaisePropertyChanged(() => IsExtendedPaymentOpen);
         }
-
+        private void InvoicePaidClose(bool value)
+        {
+            IsExtendedPaymentOpen = false;
+            RaisePropertyChanged(() => IsExtendedPaymentOpen);
+        }
+        public InvoicePaidViewModel ExtendedPaymentViewModel { get; set; }
+        public bool IsExtendedPaymentOpen { get; set; }
+        public ICommand ExtendedPaymentCommand { get; private set; }
         #endregion Paid command
 
         #endregion Commands
@@ -1344,6 +1429,35 @@ namespace UserControls.ViewModels.Invoices
             invoiceItem.Product = product;
             invoiceItem.Description = product.Description;
             invoiceItem.Code = product.Code;
+        }
+
+        public void ReloadAsync(SerializableInvoice invoice)
+        {
+            new Thread(() =>
+            {
+                CashManager.Instance.WaitWhileUpdateing();
+                DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Send, () => { Reload(invoice); });
+            }).Start();
+
+        }
+        private void Reload(SerializableInvoice invoice)
+        {
+            Invoice.Reload(invoice.Invoice, ApplicationManager.Member.Id);
+            foreach (var invoiceItemsModel in invoice.InvoiceItems)
+            {
+                var code = invoiceItemsModel.Code;
+                var quantity = invoiceItemsModel.Quantity;
+                SetInvoiceItem(code);
+                if (InvoiceItem.Product == null)
+                {
+                    continue;
+                }
+                InvoiceItem.Quantity = quantity;
+                InvoiceItem.Price = invoiceItemsModel.Price;
+                InvoiceItem.DisplayOrder = (short)(InvoiceItems.Count + 1);
+                AddInvoiceItem();
+                InvoiceItem = new InvoiceItemsModel();
+            }
         }
     }
 }

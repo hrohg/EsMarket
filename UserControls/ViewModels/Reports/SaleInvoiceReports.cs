@@ -124,6 +124,7 @@ namespace UserControls.ViewModels.Reports
                             Partner = s.Invoice.ProviderName,
                             Invoice = s.Invoice.InvoiceNumber,
                             Date = s.Invoice.CreateDate,
+                            Product = s.Product,
                             Code = s.Code,
                             Description = s.Description,
                             Mu = s.Mu,

@@ -355,11 +355,12 @@ namespace ES.Business.ExcelManager
                     {
                         xlWSh.Cells[nextRowIndex, 2] = nextRowIndex - 12;
                         xlWSh.Cells[nextRowIndex, 2] = invoiceItem.Code;
-                        xlWSh.Cells[nextRowIndex, 3] = invoiceItem.Description;
-                        xlWSh.Cells[nextRowIndex, 4] = invoiceItem.Mu;
-                        xlWSh.Cells[nextRowIndex, 5] = invoiceItem.Quantity;
-                        xlWSh.Cells[nextRowIndex, 6] = isPrice ? invoiceItem.Product.Price : invoiceItem.Price;
-                        xlWSh.Cells[nextRowIndex, 7] = invoiceItem.Quantity *
+                        xlWSh.Cells[nextRowIndex, 3] = invoiceItem.Product.HcdCs;
+                        xlWSh.Cells[nextRowIndex, 4] = invoiceItem.Description;
+                        xlWSh.Cells[nextRowIndex, 5] = invoiceItem.Mu;
+                        xlWSh.Cells[nextRowIndex, 6] = invoiceItem.Quantity;
+                        xlWSh.Cells[nextRowIndex, 7] = isPrice ? invoiceItem.Product.Price : invoiceItem.Price;
+                        xlWSh.Cells[nextRowIndex, 8] = invoiceItem.Quantity *
                                                        (isPrice ? invoiceItem.Product.Price : invoiceItem.Price);
                         xlWSh.Cells[nextRowIndex, 8] = invoiceItem.Note;
                         var cellRange = xlWSh.Range[xlWSh.Cells[nextRowIndex, 1], xlWSh.Cells[nextRowIndex, 8]];

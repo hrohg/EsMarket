@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ES.Common.Helpers;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -291,14 +292,10 @@ namespace ES.Data.Models.Products
         #endregion
 
         public bool HasKey(string key)
-        {
-            if (string.IsNullOrEmpty(key)) return true;
-            key = key.ToLower().Trim();
-
-            return Description.ToLower().Contains(key) ||
-                   Code.ToLower().Contains(key) ||
-                   Barcode != null && Barcode.ToLower().Contains(key) ||
-                   ProductKeys.Any(t => t.ProductKey.ToLower().Contains(key));
+        {                   
+            List<string> list = new List<string> { Description, Code, Barcode};
+            list.AddRange(ProductKeys.Select(s=>s.ProductKey));
+            return SearchHelper.HasKey(list, key);                   
         }
     }
 

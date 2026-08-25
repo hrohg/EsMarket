@@ -35,6 +35,7 @@ namespace UserControls.Helpers
                 if (_ecrServer == null)
                 {
                     _ecrServer = new EcrServer(ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig);
+                    _ecrServer.OnMessageEvent += delegate(string message) { MessageManager.OnMessage(message); };
                     _ecrServer.OnErrorEvent += delegate(Exception ex) { MessageManager.OnMessage(ex.ToString()); };
                 }
                 return _ecrServer;

@@ -59,6 +59,10 @@ namespace ES.Common.Models
         {
             return GenerateConnectionString(Name, Port, Database, Login, Password);
         }
+        public string GetSqlConnectionString()
+        {
+            return $"Server={Name}\\SQLEXPRESS,{Port};Database={Database};User Id={Login};Password={Password};Network Library=DBMSSOCN;";
+        }
         public string GetLocalConnectionString()
         {
             return GenerateConnectionString("localhost", Port, Database, Login, Password);

@@ -51,7 +51,7 @@ namespace UserControls.Views.View
         public decimal Count { get { return GetViewItems().GroupBy(s => s.Code).Count(); } }
         public decimal Quantity { get { return GetViewItems().Sum(s => s.ExistingQuantity); } }
         public decimal CostPrice { get { return GetViewItems().Sum(s => s.ExistingQuantity * (s.Product.CostPrice ?? 0)); } }
-        public decimal Price { get { return GetViewItems().Sum(s => s.ExistingQuantity * s.Product.Price ?? 0); } }
+        public decimal Price { get { return GetViewItems().Sum(s => s.ExistingQuantity * (s.Product.Price ?? 0)); } }
 
         public CollectionViewSource ItemsView { get; set; }
         private ObservableCollection<ProductOrderModel> Items { get; set; }
@@ -125,11 +125,14 @@ namespace UserControls.Views.View
         }
         private void OnItemsChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
-            RaisePropertyChanged("Count");
-            RaisePropertyChanged("Quantity");
-            RaisePropertyChanged("CostPrice");
-            RaisePropertyChanged("Price");
-            RaisePropertyChanged("ItemsView");
+            DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Send, () =>
+            {
+                RaisePropertyChanged("Count");
+                RaisePropertyChanged("Quantity");
+                RaisePropertyChanged("CostPrice");
+                RaisePropertyChanged("Price");
+                RaisePropertyChanged("ItemsView");
+            });
         }
         private void Update(object o)
         {
@@ -154,7 +157,7 @@ namespace UserControls.Views.View
             DispatcherWrapper.Instance.Invoke(DispatcherPriority.Send, () =>
             {
                 Items.Clear();
-                var inputBox = new InputBox("Input product key");
+                var inputBox = new InputBox("Input product key", true);
                 var inputBoxResult = inputBox.ShowDialog();
                 if (inputBoxResult != null && (bool)inputBoxResult)
                 {

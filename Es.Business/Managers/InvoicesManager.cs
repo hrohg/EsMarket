@@ -1,27 +1,30 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data.Entity;
-using System.IO;
-using System.Linq;
-using System.Transactions;
-using System.Windows;
-using AccountingTools.Enums;
-using EsMarket.SharedData.Models;
+﻿using AccountingTools.Enums;
 using ES.Business.Helpers;
 using ES.Business.Models;
+using ES.Business.Models.Views;
 using ES.Common.Enumerations;
 using ES.Common.Helpers;
 using ES.Common.Managers;
+using ES.Common.Models;
 using ES.Data.Enumerations;
 using ES.Data.Helper;
 using ES.Data.Models;
 using ES.Data.Models.Reports;
 using ES.DataAccess.Models;
+using EsMarket.SharedData.Models;
 using Microsoft.Win32;
-using ProductModel = ES.Data.Models.Products.ProductModel;
-using ES.Business.Models.Views;
-using ES.Common.Models;
+using System;
+using System.Collections.Generic;
+using System.Data.Entity;
+using System.Data.SqlClient;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Transactions;
+using System.Windows;
 using System.Xml.Linq;
+using ProductModel = ES.Data.Models.Products.ProductModel;
 
 namespace ES.Business.Managers
 {
@@ -64,7 +67,7 @@ namespace ES.Business.Managers
         CreatedDate,
         ApprovedDate
     }
-    public enum MaxInvocieCount
+    public enum MaxInvoiceCount
     {
         None = 0,
         SmallCount = 100,
@@ -114,7 +117,17 @@ namespace ES.Business.Managers
             }
             catch { return null; }
         }
-
+        public static DateTime? GetLastPurchaseDate(Guid productId)
+        {
+            try
+            {
+                using (var db = GetDataContext())
+                {
+                    return db.InvoiceItems.Where(ii => ii.ProductId == productId && ii.Invoices.InvoiceTypeId == (short)InvoiceType.PurchaseInvoice && ii.Invoices.MemberId == ApplicationManager.MemberId).Select(ii => ii.Invoices.ApproveDate).Max();
+                }
+            }
+            catch { return null; }
+        }
         #endregion
 
         #region Invoice converters
@@ -232,6 +245,29 @@ namespace ES.Business.Managers
                 Invoice = ConvertInvoice(item.Invoices, new PartnerModel()),
                 ProductId = item.ProductId,
                 Product = ProductsManager.Update(item.Products), // CashManager.GetProduct(item.ProductId),
+                ProductItemId = item.ProductItemId,
+                StockId = item.StockId,
+                Code = item.Code,
+                Description = item.Description,
+                Quantity = item.Quantity,
+                Discount = item.Discount,
+                Price = item.Price,
+                CostPrice = item.CostPrice,
+                Note = item.Note
+            };
+        }
+        private static InvoiceItemsModel ConvertToInvoiceItem(InvoiceItems item)
+        {
+            if (item == null) return null;
+            //var products = ProductsManager.GetProducts();
+            return new InvoiceItemsModel
+            {
+                Id = item.Id,
+                DisplayOrder = item.DisplayOrder ?? 0,
+                InvoiceId = item.InvoiceId,
+                Invoice = ConvertInvoice(item.Invoices, new PartnerModel()),
+                ProductId = item.ProductId,
+                Product = ProductsManager.CreateProductModel(item.Products), // CashManager.GetProduct(item.ProductId),
                 ProductItemId = item.ProductItemId,
                 StockId = item.StockId,
                 Code = item.Code,
@@ -614,6 +650,35 @@ namespace ES.Business.Managers
             }
         }
 
+        private static bool TryRemoveInvoice(Guid invoiceId, bool isDraft = true)
+        {
+            if (!isDraft) return false;
+
+            using (var transaction = new TransactionScope(TransactionScopeOption.Required, new TimeSpan(0, 5, 0)))
+            {
+                using (var db = GetDataContext())
+                {
+                    try
+                    {
+                        var invoice = db.Invoices.SingleOrDefault(s => s.Id == invoiceId && s.MemberId == ApplicationManager.Member.Id);
+                        if (invoice == null || (isDraft && invoice.ApproveDate != null)) return false;
+                        var invoiceItems = db.InvoiceItems.Where(s => s.InvoiceId == invoiceId).ToList();
+                        db.InvoiceItems.RemoveRange(invoiceItems);
+                        db.Invoices.Remove(invoice);
+                        db.SaveChanges();
+                        transaction.Complete();
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageManager.OnMessage(ex.Message);
+                        return false;
+                    }
+                }
+            }
+        }
+
+
         /// <summary>
         /// 
         /// </summary>
@@ -890,9 +955,11 @@ namespace ES.Business.Managers
                         RegisterDate = (DateTime)invoice.ApproveDate,
                         Amount = invoice.Summ,
                         Debit = (int)AccountingPlanEnum.Purchase,
-                        DebitLongId = invoice.ToStockId,
                         Credit = (int)AccountingPlanEnum.PurchasePayables,
+
+                        DebitLongId = invoice.ToStockId,
                         CreditGuidId = exPartner.Id,
+
                         Description = invoice.InvoiceNumber,
                         MemberId = invoice.MemberId,
                         RegisteredId = (int)invoice.ApproverId,
@@ -923,9 +990,11 @@ namespace ES.Business.Managers
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = amount,
                             Debit = (int)AccountingPlanEnum.PurchasePayables,
-                            DebitGuidId = exPartner.Id,
                             Credit = (int)AccountingPlanEnum.CashDesk,
+
+                            DebitGuidId = exPartner.Id,
                             CreditGuidId = exCashDesk.Id,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -959,10 +1028,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = amount,
+
                             Debit = (int)AccountingPlanEnum.PurchasePayables,
-                            DebitGuidId = exPartner.Id,
                             Credit = (int)AccountingPlanEnum.CashDesk,
+
+                            DebitGuidId = exPartner.Id,
                             CreditGuidId = exCashDeskByCheck.Id,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -1017,9 +1089,11 @@ namespace ES.Business.Managers
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = amount,
                             Debit = (int)AccountingPlanEnum.Prepayments,
-                            DebitGuidId = exPartner.Id,
                             Credit = (int)AccountingPlanEnum.CashDesk,
+
+                            DebitGuidId = exPartner.Id,
                             CreditGuidId = exCashDesk.Id,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -1165,7 +1239,9 @@ namespace ES.Business.Managers
 
                     #endregion
 
+                    // Prepare Partner
                     var exPartner = db.Partners.Single(s => s.Id == invoice.PartnerId);
+                    if (exPartner == null) return null;
                     if (exPartner.Debit == null) exPartner.Debit = 0;
                     if (exPartner.Credit == null) exPartner.Credit = 0;
 
@@ -1191,13 +1267,15 @@ namespace ES.Business.Managers
 
                     #endregion
 
+
                     #region Paid 521 - 251
-                    var exCashDesk = db.CashDesk.SingleOrDefault(s => s.Id == invoicePaid.CashDeskId && s.MemberId == invoice.MemberId);
+
                     decimal amount = invoicePaid.ByCash;
                     if (amount > 0)
                     {
                         if (invoicePaid.CashDeskId == null) return null;
 
+                        var exCashDesk = db.CashDesk.SingleOrDefault(s => s.Id == invoicePaid.CashDeskId && s.MemberId == invoice.MemberId);
                         if (exCashDesk == null) return null;
                         // 521 - 251 Register in AccountingRecoords
                         var cpAccountingRecords = new AccountingRecords
@@ -1205,10 +1283,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = amount,
+
                             Debit = (int)AccountingPlanEnum.PurchasePayables,
-                            DebitGuidId = exPartner.Id,
                             Credit = (int)AccountingPlanEnum.CashDesk,
+
+                            DebitGuidId = exPartner.Id,
                             CreditGuidId = exCashDesk.Id,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -1217,10 +1298,8 @@ namespace ES.Business.Managers
                         exCashDesk.Total -= amount;
                         exPartner.Credit -= amount;
 
-
                         //Change in CashDesk add to SaleInCash
                     }
-
                     #endregion
 
                     #region Paid by ticket 521 - 251
@@ -1230,7 +1309,7 @@ namespace ES.Business.Managers
                     {
                         if (invoicePaid.CashDeskForTicketId == null)
                         {
-                            MessageManager.OnMessage(new MessageModel("Դրամարկղ ընտրված չէ:", MessageTypeEnum.Warning));
+                            MessageManager.OnMessage(new MessageModel("Անկանխիկ դրամարկղ ընտրված չէ:", MessageTypeEnum.Warning));
                             return null;
                         }
                         if (exPartner.Credit < amount)
@@ -1251,9 +1330,11 @@ namespace ES.Business.Managers
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = amount,
                             Debit = (int)AccountingPlanEnum.PurchasePayables,
-                            DebitGuidId = exPartner.Id,
                             Credit = (int)AccountingPlanEnum.CashDesk,
+
+                            DebitGuidId = exPartner.Id,
                             CreditGuidId = exCashDeskByCheck.Id,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -1262,7 +1343,6 @@ namespace ES.Business.Managers
                         exCashDeskByCheck.Total -= amount;
                         exPartner.Credit -= amount;
                     }
-
                     #endregion
 
                     #region Add AccountsReceivable 521 - 224
@@ -1297,29 +1377,30 @@ namespace ES.Business.Managers
                     #endregion
 
                     #region Prepayment 521 - 224
+                    // This also done in 216 - 521 Register in AccountingRecoords Accounting Receivable
 
-                    amount = invoicePaid.ReceivedPrepayment ?? 0;
-                    if (amount > 0)
-                    {
-                        if (exCashDesk == null) return null;
-                        // 521 - 224 Register in AccountingRecoords
-                        var accountingRecords = new AccountingRecords
-                        {
-                            Id = Guid.NewGuid(),
-                            RegisterDate = (DateTime)invoice.ApproveDate,
-                            Amount = amount,
-                            Debit = (int)AccountingPlanEnum.Prepayments,
-                            DebitGuidId = exPartner.Id,
-                            Credit = (int)AccountingPlanEnum.CashDesk,
-                            CreditGuidId = exCashDesk.Id,
-                            Description = invoice.InvoiceNumber,
-                            MemberId = invoice.MemberId,
-                            RegisteredId = (int)invoice.ApproverId,
-                        };
-                        db.AccountingRecords.Add(accountingRecords);
-                        exCashDesk.Total += amount;
-                        exPartner.Credit += amount;
-                    }
+                    //amount = invoicePaid.ReceivedPrepayment ?? 0;
+                    //if (amount > 0)
+                    //{
+                    //    if (exCashDesk == null) return null;
+                    //    // 521 - 224 Register in AccountingRecoords
+                    //    var accountingRecords = new AccountingRecords
+                    //    {
+                    //        Id = Guid.NewGuid(),
+                    //        RegisterDate = (DateTime)invoice.ApproveDate,
+                    //        Amount = amount,
+                    //        Debit = (int)AccountingPlanEnum.Prepayments,
+                    //        DebitGuidId = exPartner.Id,
+                    //        Credit = (int)AccountingPlanEnum.CashDesk,
+                    //        CreditGuidId = exCashDesk.Id,
+                    //        Description = invoice.InvoiceNumber,
+                    //        MemberId = invoice.MemberId,
+                    //        RegisteredId = (int)invoice.ApproverId,
+                    //    };
+                    //    db.AccountingRecords.Add(accountingRecords);
+                    //    //exCashDesk.Total += amount;
+                    //    exPartner.Credit += amount;
+                    //}
 
                     #endregion
 
@@ -1332,8 +1413,7 @@ namespace ES.Business.Managers
                     catch (Exception ex)
                     {
                         invoice.ApproveDate = null;
-                        MessageManager.ShowMessage(string.Format("{0} \n {1}", ex.Message,
-                            ex.InnerException != null ? ex.InnerException.Message : string.Empty));
+                        MessageManager.ShowMessage(string.Format("{0} \n {1}", ex.Message, ex.InnerException != null ? ex.InnerException.Message : string.Empty), "Վերադարձ");
                         return null;
                     }
                 }
@@ -1512,8 +1592,11 @@ namespace ES.Business.Managers
                         RegisterDate = (DateTime)invoice.ApproveDate,
                         Amount = invoice.Summ,
                         Debit = (int)AccountingPlanEnum.AccountingReceivable,
-                        DebitGuidId = exPartner.Id,
                         Credit = (int)AccountingPlanEnum.Proceeds,
+
+                        CreditGuidId = exPartner.Id,
+                        DebitGuidId = exInvoice.Id,
+
                         Description = invoice.InvoiceNumber,
                         MemberId = invoice.MemberId,
                         RegisteredId = (int)invoice.ApproverId,
@@ -1540,10 +1623,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = invoicePaid.ByCash,
+
                             Debit = (int)AccountingPlanEnum.CashDesk,
-                            DebitGuidId = exCashDesk.Id,
                             Credit = (int)AccountingPlanEnum.AccountingReceivable,
+
+                            DebitGuidId = exCashDesk.Id,
                             CreditGuidId = invoice.PartnerId,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -1585,10 +1671,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = (invoicePaid.ByCheck ?? 0),
+
                             Debit = (int)AccountingPlanEnum.CashDesk,
-                            DebitGuidId = (Guid)exCashDeskByCheck.Id,
                             Credit = (int)AccountingPlanEnum.AccountingReceivable,
+
+                            DebitGuidId = (Guid)exCashDeskByCheck.Id,
                             CreditGuidId = invoice.PartnerId,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -1605,7 +1694,8 @@ namespace ES.Business.Managers
                             Date = (DateTime)invoice.ApproveDate,
                             Amount = (invoicePaid.ByCheck ?? 0),
                             Notes = invoice.Notes,
-                            CashierId = (int)invoice.ApproverId
+                            CashierId = (int)invoice.ApproverId,
+                            AccountingRecordsId = accountingRecords.Id
                         };
                         db.SaleInCash.Add(newSaleInCashByCheck);
                     }
@@ -1622,8 +1712,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = invoicePaid.ReceivedPrepayment ?? 0,
+
                             Debit = (int)AccountingPlanEnum.AccountingReceivable,
                             Credit = (int)AccountingPlanEnum.ReceivedInAdvance,
+
+                            //DebitGuidId = exPartner.Id,
+                            //CreditGuidId = exPartner.Id,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -1842,12 +1937,15 @@ namespace ES.Business.Managers
                         Id = Guid.NewGuid(),
                         RegisterDate = (DateTime)invoice.ApproveDate,
                         Amount = costPrice,
+
                         Debit = (int)AccountingPlanEnum.CostPrice,
                         Credit = (int)AccountingPlanEnum.Purchase,
+
+                        DebitLongId = invoice.FromStockId,
+
                         Description = invoice.InvoiceNumber,
                         MemberId = invoice.MemberId,
                         RegisteredId = (int)invoice.ApproverId,
-                        DebitLongId = invoice.FromStockId,
                     };
                     db.AccountingRecords.Add(pcAccountingRecords);
 
@@ -1872,9 +1970,13 @@ namespace ES.Business.Managers
                         Id = Guid.NewGuid(),
                         RegisterDate = (DateTime)invoice.ApproveDate,
                         Amount = invoice.Summ,
+
                         Debit = (int)AccountingPlanEnum.AccountingReceivable,
-                        DebitGuidId = exPartner.Id,
                         Credit = (int)AccountingPlanEnum.Proceeds,
+
+                        CreditGuidId = exPartner.Id,
+                        DebitGuidId = exInvoice.Id,
+
                         Description = invoice.InvoiceNumber,
                         MemberId = invoice.MemberId,
                         RegisteredId = (int)invoice.ApproverId,
@@ -1902,10 +2004,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = invoicePaid.ByCash,
+
                             Debit = (int)AccountingPlanEnum.CashDesk,
-                            DebitGuidId = exCashDesk.Id,
                             Credit = (int)AccountingPlanEnum.AccountingReceivable,
+
+                            DebitGuidId = exCashDesk.Id,
                             CreditGuidId = invoice.PartnerId,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -1948,10 +2053,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = (invoicePaid.ByCheck ?? 0),
+
                             Debit = (int)AccountingPlanEnum.CashDesk,
-                            DebitGuidId = exCashDeskByCheck.Id,
                             Credit = (int)AccountingPlanEnum.AccountingReceivable,
+
+                            DebitGuidId = exCashDeskByCheck.Id,
                             CreditGuidId = invoice.PartnerId,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -1968,7 +2076,8 @@ namespace ES.Business.Managers
                             Date = (DateTime)invoice.ApproveDate,
                             Amount = (invoicePaid.ByCheck ?? 0),
                             Notes = invoice.Notes,
-                            CashierId = (int)invoice.ApproverId
+                            CashierId = (int)invoice.ApproverId,
+                            AccountingRecordsId = accountingRecords.Id
                         };
                         db.SaleInCash.Add(newSaleInCashByCheck);
                     }
@@ -1986,10 +2095,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = invoicePaid.ReceivedPrepayment ?? 0,
+
                             Debit = (int)AccountingPlanEnum.ReceivedInAdvance,
-                            DebitGuidId = exPartner.Id,
                             Credit = (int)AccountingPlanEnum.AccountingReceivable,
+
+                            DebitGuidId = invoice.Id,
                             CreditGuidId = exPartner.Id,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -2047,10 +2159,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = prepayment,
+
                             Debit = (int)AccountingPlanEnum.CashDesk,
-                            DebitGuidId = exCashDesk.Id,
                             Credit = (int)AccountingPlanEnum.ReceivedInAdvance,
+
+                            DebitGuidId = exCashDesk.Id,
                             CreditGuidId = exPartner.Id,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -2074,10 +2189,13 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = discountBond,
+
                             Debit = (int)AccountingPlanEnum.SalesCosts,
-                            DebitGuidId = invoice.Id,
                             Credit = (int)AccountingPlanEnum.ReceivedInAdvance,
+
+                            DebitGuidId = invoice.Id,
                             CreditGuidId = exPartner.Id,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
@@ -2284,12 +2402,15 @@ namespace ES.Business.Managers
                             Id = Guid.NewGuid(),
                             RegisterDate = (DateTime)invoice.ApproveDate,
                             Amount = costPrice,
+
                             Debit = (int)AccountingPlanEnum.OtherOperationalExpenses,
                             Credit = (int)AccountingPlanEnum.Purchase,
+
+                            DebitLongId = invoice.FromStockId,
+
                             Description = invoice.InvoiceNumber,
                             MemberId = invoice.MemberId,
                             RegisteredId = (int)invoice.ApproverId,
-                            DebitLongId = invoice.FromStockId,
                         };
                         db.AccountingRecords.Add(pcAccountingRecords);
 
@@ -2439,10 +2560,15 @@ namespace ES.Business.Managers
                         Id = Guid.NewGuid(),
                         RegisterDate = (DateTime)invoice.ApproveDate,
                         Amount = costPrice,
+
                         Debit = (int)AccountingPlanEnum.Purchase,
-                        DebitLongId = invoice.ToStockId,
                         Credit = (int)AccountingPlanEnum.Purchase,
+
+                        DebitGuidId = invoice.Id,
+
+                        DebitLongId = invoice.ToStockId,
                         CreditLongId = invoice.FromStockId,
+
                         Description = invoice.InvoiceNumber,
                         MemberId = invoice.MemberId,
                         RegisteredId = (int)invoice.ApproverId,
@@ -2587,39 +2713,169 @@ namespace ES.Business.Managers
                 return new List<InvoiceItems>();
             }
         }
+        static long maxTime = 0;
+        static long execTime = 0;
         public static List<InvoiceItemsModel> GetInvoiceItemsForAnalyse(Guid pId, DateTime? fromDate, DateTime toDate)
         {
             if (fromDate == null) fromDate = DateTime.MinValue;
+
+            Stopwatch sw = Stopwatch.StartNew();
+            Stopwatch sw1, sw2;
+
+            string sql = null;
+            List<InvoiceItemsModel> items = null;
             try
             {
-                List<InvoiceItems> items = null;
                 using (var db = GetDataContext())
                 {
-                    //var invoiceIds = db.Invoices.Where(s => s.MemberId == memberId && s.CreateDate >= fromDate && s.CreateDate < toDate && s.ApproveDate != null && s.InvoiceTypeId == (short)InvoiceType.PurchaseInvoice).Select(s => s.Id);
-                    items = db.InvoiceItems.Where(s =>
-                    s.Invoices.MemberId == ApplicationManager.Member.Id &&
-                    (s.Invoices.CreateDate >= fromDate) &&
-                    s.Invoices.CreateDate < toDate &&
-                    s.ProductId == pId &&
-                    (s.Invoices.InvoiceTypeId == (short)InvoiceType.SaleInvoice || s.Invoices.InvoiceTypeId == (short)InvoiceType.PurchaseInvoice))
-                        .Include(s => s.Invoices)
-                        .ToList();
+                    sw1 = Stopwatch.StartNew();
+                    //string sql_ = @"
+                    //SELECT DISTINCT ii.InvoiceId
+                    //FROM InvoiceItems AS ii
+                    //INNER JOIN Invoices AS i ON ii.InvoiceId = i.Id
+                    //WHERE 
+                    //    i.MemberId = @memberId AND
+                    //    i.CreateDate >= @fromDate AND
+                    //    i.CreateDate < @toDate AND
+                    //    ii.ProductId = @pId AND
+                    //    (i.InvoiceTypeId = @saleType OR i.InvoiceTypeId = @purchaseType)";
+
+                    //string sql = @"
+                    //SELECT i.Id
+                    //FROM InvoiceItems AS ii
+                    //INNER JOIN Invoices AS i ON ii.InvoiceId = i.Id
+                    //WHERE 
+                    //    i.MemberId = @memberId AND
+                    //    i.CreateDate >= @fromDate AND
+                    //    i.CreateDate < @toDate AND
+                    //    ii.ProductId = @pId AND
+                    //    (i.InvoiceTypeId = @saleType OR i.InvoiceTypeId = @purchaseType)";
+                    //var invoiceItemsIds = db.Database.SqlQuery<Guid>(
+                    //    sql,
+                    //    new SqlParameter("@memberId", ApplicationManager.Member.Id),
+                    //    new SqlParameter("@fromDate", fromDate),
+                    //    new SqlParameter("@toDate", toDate),
+                    //    new SqlParameter("@pId", pId),
+                    //    new SqlParameter("@saleType", (short)InvoiceType.SaleInvoice),
+                    //    new SqlParameter("@purchaseType", (short)InvoiceType.PurchaseInvoice)
+                    //).ToList();
+
+                    //sw1.Stop();
+                    //sw2 = Stopwatch.StartNew();
+
+                    //var result = db.InvoiceItems
+                    //    .AsNoTracking()
+                    //    .Where(s => invoiceItemsIds.Contains(s.Id))
+                    //     .Select(s => new InvoiceItemsModel
+                    //     {
+                    //         Id = s.Id,
+                    //         ProductId = s.ProductId,
+                    //         Quantity = s.Quantity,
+                    //         InvoiceId = s.InvoiceId,
+                    //         Invoice = new InvoiceModel
+                    //         {
+                    //             Id = s.Invoices.Id,
+                    //             MemberId = s.Invoices.MemberId,
+                    //             InvoiceTypeId = s.Invoices.InvoiceTypeId,
+                    //             InvoiceNumber = s.Invoices.InvoiceNumber,
+                    //             FromStockId = s.Invoices.FromStockId,
+                    //             ToStockId = s.Invoices.ToStockId,
+                    //             CreatorId = s.Invoices.CreatorId,
+                    //             Creator = s.Invoices.Creator,
+                    //             CreateDate = s.Invoices.CreateDate,
+                    //             ApproveDate = s.Invoices.ApproveDate,
+                    //             ApproverId = s.Invoices.ApproverId,
+                    //             Approver = s.Invoices.Approver,
+                    //             AcceptDate = s.Invoices.AcceptDate,
+                    //             AccepterId = s.Invoices.AccepterId,
+                    //             PartnerId = s.Invoices.PartnerId,
+                    //             Partner = new PartnerModel(),
+                    //             ProviderName = s.Invoices.ProviderName,
+                    //             ProviderJuridicalAddress = s.Invoices.ProviderJuridicalAddress,
+                    //             ProviderAddress = s.Invoices.ProviderAddress,
+                    //             ProviderBank = s.Invoices.ProviderBank,
+                    //             ProviderBankAccount = s.Invoices.ProviderBankAccount,
+                    //             ProviderTaxRegistration = s.Invoices.ProviderTaxRegistration,
+                    //             RecipientName = s.Invoices.RecipientName,
+                    //             RecipientJuridicalAddress = s.Invoices.RecipientJuridicalAddress,
+                    //             RecipientAddress = s.Invoices.RecipientAddress,
+                    //             RecipientBank = s.Invoices.RecipientBank,
+                    //             RecipientBankAccount = s.Invoices.RecipientBankAccount,
+                    //             RecipientTaxRegistration = s.Invoices.RecipientTaxRegistration,
+                    //             Discount = s.Invoices.Discount,
+                    //             Total = s.Invoices.Summ,
+                    //             Notes = s.Invoices.Notes
+                    //         }
+                    //     }).ToList();
+
+                    //sw2.Stop();
+
+                    //return result;
+
+                    sql = @"SELECT 
+                                    i.Id AS InvoiceItemId,
+                                    i.InvoiceId,
+                                    inv.InvoiceTypeId,
+                                    i.ProductId,
+                                    CAST(inv.ApproveDate AS DATETIME) AS ApproveDate,
+                                    i.Quantity
+                                FROM InvoiceItems i
+                                INNER JOIN Invoices inv ON inv.Id = i.InvoiceId
+                                WHERE inv.MemberId = @memberId
+                                  AND inv.ApproveDate >= @fromDate
+                                  AND inv.ApproveDate < @toDate
+                                  AND i.ProductId = @pId
+                                  AND inv.InvoiceTypeId IN (@saleType, @purchaseType)";
+
+                    var qItems = db.Database.SqlQuery<InvoiceItemsReport>(sql,
+                        new SqlParameter("@memberId", ApplicationManager.Member.Id),
+                        new SqlParameter("@fromDate", fromDate),
+                        new SqlParameter("@toDate", toDate),
+                        new SqlParameter("@pId", pId),
+                        new SqlParameter("@saleType", (short)InvoiceType.SaleInvoice),
+                        new SqlParameter("@purchaseType", (short)InvoiceType.PurchaseInvoice)
+                    ).ToList();
+
+                    items = qItems.Select(s => new InvoiceItemsModel
+                    {
+                        Id = s.InvoiceItemId,
+                        InvoiceId = s.InvoiceId,
+                        Invoice = new InvoiceModel()
+                        {
+                            Id = s.InvoiceId,
+                            ApproveDate = s.ApproveDate,
+                            InvoiceTypeId = s.InvoiceTypeId
+                        },
+                        ProductId = s.ProductId,
+                        Quantity = s.Quantity,
+                    }).ToList();
                 }
-                return items.Select(s => new InvoiceItemsModel
-                {
-                    Id = s.Id,
-                    ProductId = s.ProductId,
-                    Quantity = s.Quantity,
-                    InvoiceId = s.InvoiceId,
-                    Invoice = ConvertInvoice(s.Invoices, new PartnerModel()),
-                }).ToList();
             }
             catch (Exception)
             {
                 return new List<InvoiceItemsModel>();
             }
+            finally
+            {
+                sw.Stop();
+                if (maxTime < sw.ElapsedMilliseconds) maxTime = sw.ElapsedMilliseconds;
+                execTime += maxTime = sw.ElapsedMilliseconds;
+            }
+
+            return items;
         }
-        private static Guid? TryGetProviderForProduct(Guid pId, DateTime? fromDate = null)
+        private class InvoiceItemsReport
+        {
+            public Guid InvoiceItemId { get; set; }
+            public Guid InvoiceId { get; set; }
+            public DateTime ApproveDate { get; set; }
+            public short InvoiceTypeId { get; set; }
+            public Guid ProductId { get; set; }
+            public decimal? Quantity { get; set; }
+
+        }
+
+        private static Guid? TryGetProviderForProduct(Guid productId, DateTime? fromDate = null)
         {
             try
             {
@@ -2628,7 +2884,7 @@ namespace ES.Business.Managers
                     Guid? partnerId = db.InvoiceItems.Where(s =>
                     s.Invoices.MemberId == ApplicationManager.Member.Id &&
                     (!fromDate.HasValue || s.Invoices.CreateDate >= fromDate) &&
-                    s.ProductId == pId && s.Invoices.InvoiceTypeId == (short)InvoiceType.PurchaseInvoice)
+                    s.ProductId == productId && s.Invoices.InvoiceTypeId == (short)InvoiceType.PurchaseInvoice)
                         .OrderByDescending(s => s.Invoices.CreateDate)
                         .Select(s => s.Invoices.PartnerId).FirstOrDefault();
 
@@ -2637,7 +2893,8 @@ namespace ES.Business.Managers
             }
             catch (Exception ex)
             {
-                throw new Exception("Server connection exception.", ex);
+                return null;
+                //throw new Exception("Server connection exception.", ex);
             }
         }
         private static List<InvoiceItems> TryGetProductHistory(List<Guid> productIds, DateTime fromDate, DateTime toDate, int memberId)
@@ -2996,6 +3253,7 @@ namespace ES.Business.Managers
                         Invoice = s.ii.Invoices.InvoiceNumber,
                         Date = s.ii.Invoices.ApproveDate ?? DateTime.MinValue,
                         Partner = s.p.FullName,
+                        Product = s.ii.Products != null ? CashManager.GetProduct(s.ii.Products.Id) : null,
                         Code = s.ii.Code,
                         Description = s.ii.Description,
                         Quantity = s.ii.Quantity ?? 0,
@@ -3474,6 +3732,11 @@ namespace ES.Business.Managers
                 }
             }
         }
+
+        public static bool RemoveDraftInvoice(Guid id)
+        {
+            return TryRemoveInvoice(id);
+        }
         public static bool SaveInvoice(InvoiceModel invoiceModel, List<InvoiceItemsModel> invoiceItems)
         {
             var invoice = ConvertInvoice(invoiceModel);
@@ -3571,7 +3834,7 @@ namespace ES.Business.Managers
             }
             catch (Exception ex)
             {
-                MessageManager.ShowMessage(ex.Message);
+                MessageManager.ShowMessage(ex.Message, "Աշխատանք ապրանքագրերի հետ");
                 return false;
             }
         }
@@ -3732,10 +3995,10 @@ namespace ES.Business.Managers
             }
             return items;
         }
-        public static Guid? GetProviderForProduct(Guid id, DateTime? date)
+        public static Guid? GetProviderForProduct(Guid productId, DateTime? date)
         {
-            Guid? providerId = TryGetProviderForProduct(id, date);
-            return providerId ?? TryGetProviderForProduct(id);
+            Guid? providerId = TryGetProviderForProduct(productId, date);
+            return providerId ?? TryGetProviderForProduct(productId);
         }
         public static bool CheckForPrize(InvoiceModel invoice)
         {
@@ -3750,9 +4013,10 @@ namespace ES.Business.Managers
         public static List<InvoiceItemsModel> GetProductHistory(List<Guid> productIds, DateTime fromDate, DateTime toDate, int memberId)
         {
             var items = new List<InvoiceItemsModel>();
-            foreach (var newItem in TryGetProductHistory(productIds, fromDate, toDate, memberId).Select(Convert))
+            var historyItems = TryGetProductHistory(productIds, fromDate, toDate, memberId);
+            foreach (var newItem in historyItems)
             {
-                items.Add(newItem);
+                items.Add(ConvertToInvoiceItem(newItem));
             }
             return items;
         }
@@ -3845,12 +4109,13 @@ namespace ES.Business.Managers
 
         #endregion
 
-        public static bool AutoSaveInvoice(InvoiceModel invoice, List<InvoiceItemsModel> invoiceItems)
+        public static bool AutoSaveInvoice(SerializableInvoice invoice)
         {
+            if (invoice == null) return false;
             try
             {
-                var filePath = PathHelper.GetMemberTempInvoiceFilePath(invoice.Id, ApplicationManager.Member.Id);
-                return !string.IsNullOrEmpty(filePath) && XmlManager.Save(new SerializableInvoice(invoice, invoiceItems), filePath);
+                var filePath = PathHelper.GetMemberTempInvoiceFilePath(invoice.Invoice.Id, ApplicationManager.Member.Id);
+                return !string.IsNullOrEmpty(filePath) && XmlManager.Save(invoice, filePath);
             }
             catch (Exception)
             {
@@ -3909,9 +4174,9 @@ namespace ES.Business.Managers
         public static bool RemoveAutoSaveInvoice(Guid id)
         {
             string filePath = PathHelper.GetMemberTempInvoiceFilePath(id, ApplicationManager.Member.Id);
-            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return false;
             try
             {
+                if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return false;
                 File.Delete(filePath);
                 return true;
             }
@@ -3978,11 +4243,11 @@ namespace ES.Business.Managers
         }
         public static bool ExportInvoiceToXmlAccDoc(InvoiceModel invoice, List<InvoiceItemsModel> invoiceitems)
         {
-            return TaxService.Converter.Helpers.AccountingDocumentConverter.ExportToXmlAccDoc(Convert(invoice, invoiceitems));
+            return TaxService.Manager.Helpers.AccountingDocumentConverter.ExportSaleAccDocToXml(Convert(invoice, invoiceitems));
         }
         public static bool ExportInvoiceToXmlAccDoc(EsMarketInvoice esMarketInvoice)
         {
-            return TaxService.Converter.Helpers.AccountingDocumentConverter.ExportToXmlAccDoc(esMarketInvoice);
+            return TaxService.Manager.Helpers.AccountingDocumentConverter.ExportSaleAccDocToXml(esMarketInvoice);
         }
         private static EsMarketInvoice Convert(InvoiceModel invoice, List<InvoiceItemsModel> invoiceitems)
         {
@@ -4031,6 +4296,7 @@ namespace ES.Business.Managers
                                      .Select(s => new EsGoodInfo
                                      {
                                          Code = s.First().Code,
+                                         HcdCs = s.First().Product.HcdCs,                                         
                                          Description = s.First().Description,
                                          Unit = s.First().Mu,
                                          Quantity = s.Sum(t => t.Quantity ?? 0),
@@ -4040,13 +4306,18 @@ namespace ES.Business.Managers
 
             var marketInvoice = new EsMarketInvoice
             {
-                InvoiceInfo = new InvoiceInfo { Type = EsMarket.SharedData.Enums.InvoiceTypeEnum.Sale },
+                InvoiceInfo = new InvoiceInfo { Type = EsMarket.SharedData.Enums.InvoiceTypeEnum.Sale, DealType = ApplicationManager.Settings.Branch.DealTypeId },
                 SupplierInfo = new EsMarketPartner
                 {
                     Name = ApplicationManager.Settings.Branch.Name,
                     Address = ApplicationManager.Settings.Branch.Address,
                     Tin = ApplicationManager.Settings.Branch.Tin,
-                    SupplyAddress = ApplicationManager.Settings.Branch.SupplyAddress
+                    SupplyAddress = ApplicationManager.Settings.Branch.SupplyAddress,
+                    BankAccount = new BankAccount
+                    {
+                        BankName = ApplicationManager.Settings.Branch.BankAccount != null ? ApplicationManager.Settings.Branch.BankAccount.BankName : string.Empty,
+                        BankAccountNumber = ApplicationManager.Settings.Branch.BankAccount != null ? ApplicationManager.Settings.Branch.BankAccount.BankAccountNumber : string.Empty
+                    }
                 },
                 DeliveryInfo = new DeliveryInfo
                 {
@@ -4169,27 +4440,7 @@ namespace ES.Business.Managers
 
         public static bool RemoveInvoice(Guid invoiceId)
         {
-            using (var db = GetDataContext())
-            {
-                var exInvoice = db.Invoices.SingleOrDefault(s => s.Id == invoiceId && s.MemberId == ApplicationManager.Member.Id);
-                if (exInvoice == null || exInvoice.ApproveDate != null) return false;
-                var exInvoiceItems = db.InvoiceItems.Where(s => s.InvoiceId == invoiceId);
-                foreach (var invoiceItem in exInvoiceItems)
-                {
-                    db.InvoiceItems.Remove(invoiceItem);
-                }
-                db.Invoices.Remove(exInvoice);
-                try
-                {
-                    db.SaveChanges();
-                    return true;
-                }
-                catch (Exception ex)
-                {
-                    MessageManager.OnMessage(ex.Message);
-                    return false;
-                }
-            }
+            return TryRemoveInvoice(invoiceId);
         }
 
         public static List<CommodityTurnover> GetCommodityTurnover(List<Guid> partners, Tuple<DateTime, DateTime> dateItm)
@@ -4230,6 +4481,67 @@ namespace ES.Business.Managers
                     return null;
                 }
             }
+        }
+
+
+        //Բեռնագիր Stock transfer document
+        public static bool ExportInvoiceToXmlStockTransferAccDoc(InvoiceModel invoice, List<InvoiceItemsModel> invoiceitems)
+        {
+            return TaxService.Manager.Helpers.AccountingDocumentConverter.ExportStockTransferAccDocToXml(ConvertToStockTransfer(invoice, invoiceitems));
+        }
+        private static EsMarketInvoice ConvertToStockTransfer(InvoiceModel invoice, List<InvoiceItemsModel> invoiceitems)
+        {
+            if (invoice == null || invoiceitems == null || !invoiceitems.Any()) return null;
+
+            var partner = invoice.Partner;
+            var goodsInfos = invoiceitems.GroupBy(s => s.Code)
+                                     .Select(s => new EsGoodInfo
+                                     {
+                                         Code = s.First().Code,
+                                         HcdCs = s.First().Product.HcdCs,
+                                         Description = s.First().Description,
+                                         Unit = s.First().Mu,
+                                         Quantity = s.Sum(t => t.Quantity ?? 0),
+                                         Price = s.First().Price ?? 0,
+                                         Total = s.Sum(t => t.Quantity ?? 0) * s.First().Price ?? 0
+                                     }).ToList();
+
+            var marketInvoice = new EsMarketInvoice
+            {
+                InvoiceInfo = new InvoiceInfo { Type = EsMarket.SharedData.Enums.InvoiceTypeEnum.Sale },
+
+                SupplierInfo = new EsMarketPartner
+                {
+                    Name = ApplicationManager.Settings.Branch.Name,
+                    Address = ApplicationManager.Settings.Branch.Address,
+                    Tin = ApplicationManager.Settings.Branch.Tin,
+                    SupplyAddress = ApplicationManager.Settings.Branch.SupplyAddress,
+                    BankAccount = new BankAccount
+                    {
+                        BankName = ApplicationManager.Settings.Branch.BankAccount != null ? ApplicationManager.Settings.Branch.BankAccount.BankName : string.Empty,
+                        BankAccountNumber = ApplicationManager.Settings.Branch.BankAccount != null ? ApplicationManager.Settings.Branch.BankAccount.BankAccountNumber : string.Empty
+                    }
+                },
+
+                DeliveryInfo = new DeliveryInfo
+                {
+                    DeliveryDate = DateTime.Today,
+                    DeliveryMethod = EsMarket.SharedData.Enums.DeliveryTypeEnum.SelfeDelivery,
+                    DeliveryLocation = new AddressModel { Address = partner != null ? partner.Address : "" }
+                },
+
+                BuyerInfo = partner != null ? new EsMarketPartner
+                {
+                    Tin = partner.TIN,
+                    Name = partner.FullName,
+                    Address = partner.JuridicalAddress,
+                    BankAccount = new BankAccount { BankName = partner.Bank, BankAccountNumber = partner.BankAccount }
+                } : null,
+
+                GoodsInfo = goodsInfos,
+                Notes = ""
+            };
+            return marketInvoice;
         }
     }
 }

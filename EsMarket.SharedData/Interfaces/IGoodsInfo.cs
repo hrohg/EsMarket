@@ -3,7 +3,7 @@
     public interface IGoods
     {
         string Code { get; set; }
-        string HcdCs { get; set; }
+        string HcdCs { get; set; }        
         string Description { get; set; }
         string Unit { get; set; }
         decimal Price { get; set; }

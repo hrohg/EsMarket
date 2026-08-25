@@ -1,4 +1,5 @@
-﻿using CashReg.Helper;
+﻿using CashReg.Enums;
+using CashReg.Helper;
 using CashReg.Interfaces;
 using CashReg.Models;
 using ES.Business.Managers;
@@ -147,7 +148,7 @@ namespace UserControls.ViewModels.Invoices
         public SaleInvoiceViewModel()
             : base(InvoiceType.SaleInvoice)
         {
-            UseDiscountBond = HasDiscountBond;            
+            UseDiscountBond = HasDiscountBond;
         }
         public SaleInvoiceViewModel(InvoiceType type)
                     : base(type)
@@ -314,12 +315,14 @@ namespace UserControls.ViewModels.Invoices
 
         protected override bool CanRemoveInvoiceItem(object o)
         {
-            return base.CanRemoveInvoiceItem(o) && ApplicationManager.IsInRole(UserRoleEnum.Seller) && !ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller);
+            return base.CanRemoveInvoiceItem(o) &&
+                (ApplicationManager.IsInRole(UserRoleEnum.SeniorSeller) ||
+                ApplicationManager.IsInRole(UserRoleEnum.Seller) && !ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller));
         }
-        protected override void OnPaidInvoice(object obj)
+        protected override void OnExtendedPaiment(object obj)
         {
             CashDeskManager.OpenCashDesk();
-            base.OnPaidInvoice(obj);
+            base.OnExtendedPaiment(obj);
         }
 
         private bool CanPrintEcrTicket(object o)
@@ -340,7 +343,7 @@ namespace UserControls.ViewModels.Invoices
                 dep =
                 ii.Product.TypeOfTaxes != default(TypeOfTaxes) && ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfigs.Any(s => s.IsActive && s.TypeOfTaxesId == (int)ii.Product.TypeOfTaxes) ?
                                                                         ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfigs.First(s => s.IsActive && s.TypeOfTaxesId == (int)ii.Product.TypeOfTaxes).SelectedDepartmentId :
-                                                                        ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig.CashierDepartment.Id,
+                                                                        ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig.CashierDepartment.Id,                                                                        
                 adgCode = ii.Product.HcdCs
             }).ToList();
 
@@ -352,10 +355,10 @@ namespace UserControls.ViewModels.Invoices
             //return;
             var invoicePaid = new EcrPaid
             {
-                PaidAmount = InvoicePaid.Paid != null ? (double)InvoicePaid.Paid : 0,
-                PaidAmountCard = InvoicePaid.ByCheck != null ? (double)InvoicePaid.ByCheck : 0,
-                PartialAmount = 0,
-                PrePaymentAmount = (double)(InvoicePaid.ReceivedPrepayment ?? 0),
+                PaidAmount = (double?)InvoicePaid.Paid,
+                PaidAmountCard = (double?)InvoicePaid.ByCheck,
+                PartialAmount = (double?)InvoicePaid.Compensation,
+                PrePaymentAmount = (double?)(InvoicePaid.ReceivedPrepayment),
                 UseExtPos = UseExtPos
             };
             var responceReceiptViewModel = ecrManager.PrintReceiptTicket(products, invoicePaid, new EcrTickedAdditionalData { PartnerTin = Partner.TIN, EMarks = GetEmarks() });
@@ -402,7 +405,7 @@ namespace UserControls.ViewModels.Invoices
             return InvoicePaid.IsPaid &&
         (InvoicePaid.Change ?? 0) <= (InvoicePaid.Paid ?? 0) &&
         Partner != null &&
-        (InvoicePaid.AccountsReceivable ?? 0) <= (Partner.MaxDebit ?? 0) - Partner.Debit &&
+        (InvoicePaid.AccountsReceivable ?? 0) + (InvoicePaid.Compensation ?? 0) <= (Partner.MaxDebit ?? 0) - Partner.Debit &&
         (InvoicePaid.ReceivedPrepayment ?? 0) <= Partner.Credit;
         }
         protected override bool CanApprove(object o)
@@ -419,6 +422,13 @@ namespace UserControls.ViewModels.Invoices
             base.OnApproveAsync(closeOnExit);
             try
             {
+                if (!CanApprove(null))
+                {
+                    IsLoading = false;
+                    MessageManager.OnMessage("Գործողության ձախողում:", MessageTypeEnum.Warning);
+                    return;
+                }
+
                 if (IsModified && !Save())
                 {
                     IsLoading = false;
@@ -509,10 +519,10 @@ namespace UserControls.ViewModels.Invoices
                     }).ToList();
                     var paid = new EcrPaid
                     {
-                        PaidAmount = (double)(InvoicePaid.Paid ?? 0),
-                        PaidAmountCard = InvoicePaid.ByCheck.HasValue ? (double)InvoicePaid.ByCheck : 0,
-                        PartialAmount = 0,
-                        PrePaymentAmount = (double)(InvoicePaid.ReceivedPrepayment ?? 0) + (double)(InvoicePaid.AccountsReceivable ?? 0),
+                        PaidAmount = (double?)(InvoicePaid.Paid),
+                        PaidAmountCard = (double?)InvoicePaid.ByCheck,
+                        PartialAmount = (double?)InvoicePaid.Compensation,
+                        PrePaymentAmount = (double?)(InvoicePaid.ReceivedPrepayment) + (double?)(InvoicePaid.AccountsReceivable),
                         UseExtPos = UseExtPos
                     };
                     //paid.PaidAmount = (double)items.Sum(s => s.DiscountType == null ? 

@@ -72,7 +72,7 @@ namespace UserControls.Helpers
                 repaymentAccountingRecords: repaymentAccountingRecord))
             {
                 CashManager.Instance.UpdatePartnersAsync();
-                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։");
+                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։", "Վճարում");
                 if (ApplicationManager.Settings.IsEcrActivated && depositAccountingRecords.Amount > 0)
                 {
                     EcrManager.RepaymentOfDebts((double)depositAccountingRecords.Amount, partner.FullName);
@@ -80,7 +80,7 @@ namespace UserControls.Helpers
             }
             else
             {
-                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։");
+                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։", "Վճարում");
             }
         }
         //521
@@ -93,7 +93,7 @@ namespace UserControls.Helpers
             var fromCashDesk = SelectItemsManager.SelectDefaultSaleCashDesks(null, false, "Ընտրել ելքագրվող դրամարկղը").FirstOrDefault();
             if (partner == null || fromCashDesk == null)
             {
-                MessageManager.ShowMessage("Թերի տվյալներ");
+                MessageManager.ShowMessage("Թերի տվյալներ", "Վճարում");
                 return;
             }
             accountingRecords.DebitGuidId = partner.Id;
@@ -114,13 +114,13 @@ namespace UserControls.Helpers
             }
             if (accountingRecords.Amount > partner.Credit)
             {
-                MessageManager.ShowMessage("Գործողությունն ընդհատված է։ Վճարվել է ավելի շատ քան կրեդիտորական պարտքն է։", "Գործողության ընդհատում");
+                MessageManager.ShowMessage("Գործողությունն ընդհատված է։ Վճարվել է ավելի շատ քան կրեդիտորական պարտքն է։", "Վճարում");
                 return;
             }
             if (AccountingRecordsManager.SetRepaymentOfDebts(accountingRecords, ApplicationManager.Instance.GetMember.Id))
             {
                 CashManager.Instance.UpdatePartnersAsync();
-                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։");
+                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։", "Վճարում");
                 if (ApplicationManager.Settings.IsEcrActivated)
                 {
                     EcrManager.RepaymentOfDebts((double)accountingRecords.Amount, partner.FullName);
@@ -128,7 +128,7 @@ namespace UserControls.Helpers
             }
             else
             {
-                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։");
+                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։", "Վճարում");
             }
         }
         //523
@@ -161,8 +161,7 @@ namespace UserControls.Helpers
             receivedInAdvance.CreditGuidId = partner.Id;
             receivedInAdvance.DebitGuidId = cashDesk.Id;
             if (!ctrlAccountingRecords.Result || receivedInAdvance == null || receivedInAdvance.Amount == 0) return;
-            if (AccountingRecordsManager.SetPartnerPayment(depositeAccountRecords: receivedInAdvance,
-                repaymentAccountingRecords: null))
+            if (AccountingRecordsManager.SetPartnerPayment(depositeAccountRecords: receivedInAdvance, repaymentAccountingRecords: null))
             {
                 CashManager.Instance.UpdatePartnersAsync();
                 if (ApplicationManager.Settings.IsEcrActivated)
@@ -170,7 +169,10 @@ namespace UserControls.Helpers
                     EcrManager.EcrServer.SetCashReceipt((double)receivedInAdvance.Amount, partner.FullName);
                 }
             }
-            else { MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։"); }
+            else
+            {
+                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։", "Վճարում");
+            }
         }
 
         private static void OnPrepayments()
@@ -217,7 +219,7 @@ namespace UserControls.Helpers
             }
             else
             {
-                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։");
+                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։", "Վճարում");
             }
 
         }
@@ -248,7 +250,7 @@ namespace UserControls.Helpers
             }
             else
             {
-                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։");
+                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։", "Վճարում");
             }
         }
 

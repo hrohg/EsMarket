@@ -19,6 +19,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -33,6 +34,8 @@
                 <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding SelectedItem.Description, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
                 <TextBlock Grid.Row="3" Grid.Column="1" Text="Նշումներ" HorizontalAlignment="Right"/>
                 <TextBox Grid.Row="3" Grid.Column="2" Text="{Binding SelectedItem.Note }" VerticalContentAlignment="Center"/>
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="Գումար" HorizontalAlignment="Right"/>
+                <TextBox Grid.Row="4" Grid.Column="2" Text="{Binding SelectedItem.Total}" VerticalContentAlignment="Center" IsReadOnly="True" TextAlignment="Right" MinWidth="100" HorizontalAlignment="Left"/>
                 <TextBlock Grid.Row="5" Grid.Column="1" Text="Կանխիկ" HorizontalAlignment="Right"/>
                 <CheckBox Grid.Row="5" Grid.Column="2" IsChecked="{Binding SelectedItem.IsCash}" VerticalContentAlignment="Center"/>
                 <TextBlock Grid.Row="6" Grid.Column="1" Text="Ակտիվ" HorizontalAlignment="Right"/>
@@ -43,6 +46,7 @@
                     <Button Content="Նոր" Padding="3" Command="{Binding NewCommand}" Width="80"/>
                     <Button Content="Ավելացնել" Padding="3" Command="{Binding AddCommand}" Width="80"/>
                     <Button Content="Խմբագրել" Padding="3" Command="{Binding EditCommand}" Width="80"/>
+                    <Button Content="Դատարկել" Padding="3" Command="{Binding CleanCommand}" Width="80"/>
                 </StackPanel>
             </Grid>
             <Grid Grid.Row="2">

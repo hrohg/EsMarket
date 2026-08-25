@@ -43,7 +43,7 @@ namespace ES.Market
             var invoice = SelectItemsManager.SelectInvoice((InvoiceType)invoiceTypeId, DateTime.Today.AddYears(-1), isAccepted, false).FirstOrDefault();
             if (invoice == null)
             {
-                MessageManager.ShowMessage("Ապրանքագիր չի հայտնաբերվել։");
+                MessageManager.ShowMessage("Ապրանքագիր չի հայտնաբերվել։", "Ապրանքագիր");
                 return;
             }
             var nextTab = TabShop.Items.Add(new TabItem
@@ -87,7 +87,7 @@ namespace ES.Market
 
             if (ApplicationManager.Instance.UserRoles == null || !ApplicationManager.Instance.UserRoles.Any())
             {
-                MessageManager.ShowMessage("Ծրագիրը կփակվի, քանի որ դուք ոչ մի համակարգում ընդգրկված չեք։ Ընդգրկվելու համար խնդրում ենք դիմել տնօրինություն։ ");
+                MessageManager.ShowMessage("Ծրագիրը կփակվի, քանի որ դուք ոչ մի համակարգում ընդգրկված չեք։ Ընդգրկվելու համար խնդրում ենք դիմել տնօրինություն։", "Չարտոնագրված միացում");
                 Close();
                 return;
             }
@@ -158,8 +158,10 @@ namespace ES.Market
         protected void MiTransferIntoCashDesk_Click(object sender, RoutedEventArgs e)
         {
             var accountingRecords = new AccountingRecordsModel(DateTime.Now, ApplicationManager.Instance.GetMember.Id, ApplicationManager.GetEsUser.UserId);
+            
             accountingRecords.Debit = (short)AccountingPlanEnum.CashDesk;
             accountingRecords.Credit = (short)AccountingPlanEnum.CashDesk;
+
             var fromCashDesk = SelectItemsManager.SelectCashDesks(null, false, "Ընտրել ելքագրվող դրամարկղը").FirstOrDefault();
             if (fromCashDesk == null)
             {
@@ -176,8 +178,10 @@ namespace ES.Market
                 MessageManager.ShowMessage("Հնարավոր չէ տեղափոխել նույն դրամարկղում։", "Սխալ տվյալներ");
                 return;
             }
+
             accountingRecords.DebitGuidId = toCashDesk.Id;
             accountingRecords.CreditGuidId = fromCashDesk.Id;
+
             var description = "Ելքագրվող դրամարկդ։ " + fromCashDesk.Name + " առկա է։ " + fromCashDesk.Total + " դր․" + "\n" +
                 "մուտքագրվող դրամարկդ։ " + toCashDesk.Name + " առկա է։ " + toCashDesk.Total + " դր․";
             var ctrlAccountingRecords = new CtrlAccountingRecords(new AccountingRecordsViewModel(accountingRecords, description));
@@ -196,11 +200,11 @@ namespace ES.Market
 
             if (AccountingRecordsManager.SetCashTransfer(accountingRecords, ApplicationManager.Instance.GetMember.Id))
             {
-                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։");
+                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։", "Վճարում");
             }
             else
             {
-                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։");
+                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։", "Վճարում");
             }
         }
         //311
@@ -213,7 +217,7 @@ namespace ES.Market
             var toCashDesk = SelectItemsManager.SelectCashDesks(null, false, "Ընտրել մուտքագրվող դրամարկղը").FirstOrDefault();
             if (fromUser == null || toCashDesk == null)
             {
-                MessageManager.ShowMessage("Թերի տվյալներ");
+                MessageManager.ShowMessage("Թերի տվյալներ", "Վճարում");
                 return;
             }
             accountingRecords.DebitGuidId = toCashDesk.Id;
@@ -230,11 +234,11 @@ namespace ES.Market
             accountingRecords.CreditLongId = fromUser.UserId;
             if (AccountingRecordsManager.SetEquityBase(accountingRecords, ApplicationManager.Instance.GetMember.Id))
             {
-                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։");
+                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։", "Վճարում");
             }
             else
             {
-                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։");
+                MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։", "Վճարում");
             }
         }
 
@@ -360,17 +364,7 @@ namespace ES.Market
         #endregion
 
         #region Control Panel
-
-        protected void MiBackupData_Click(object sender, EventArgs e)
-        {
-            try
-            { DatabaseManager.BackupDatabase(ApplicationManager.Instance.GetDbName()); }
-            catch (Exception ex)
-            {
-                MessageManager.OnMessage(new MessageModel(ex.Message, MessageTypeEnum.Error));
-            }
-            //new DatabaseManagement.MainWindow().ShowDialog();
-        }
+                
         protected void MiManageBrands_Click(object sender, EventArgs e)
         {
             MessageManager.OnMessage(EditManager.UpdateBrandsManager(ApplicationManager.Instance.GetMember.Id)
@@ -382,11 +376,11 @@ namespace ES.Market
         {
             if (UpdateManager.UpdateMainProvisions())
             {
-                MessageManager.ShowMessage("Թարմացումն իրականացվել է հաջողությամբ։");
+                MessageManager.ShowMessage("Թարմացումն իրականացվել է հաջողությամբ։", "Թարմացում");
             }
             else
             {
-                MessageManager.ShowMessage("Թարմացումն ընդհատվել է։");
+                MessageManager.ShowMessage("Թարմացումն ընդհատվել է։", "Թարմացում");
             }
         }
 

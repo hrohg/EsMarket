@@ -39,8 +39,10 @@ namespace ES.Business.Managers
                 Id = item.Id,
                 Amount = item.Amount,
                 Description = item.Description,
+
                 Debit = item.Debit,
                 Credit = item.Credit,
+
                 DebitGuidId = item.DebitGuidId,
                 CreditGuidId = item.CreditGuidId,
                 DebitLongId = item.DebitLongId,
@@ -58,8 +60,10 @@ namespace ES.Business.Managers
                 RegisterDate = item.RegisterDate,
                 Amount = item.Amount,
                 Description = item.Description,
+
                 Debit = item.Debit,
                 Credit = item.Credit,
+
                 DebitGuidId = item.DebitGuidId,
                 CreditGuidId = item.CreditGuidId,
                 DebitLongId = item.DebitLongId,

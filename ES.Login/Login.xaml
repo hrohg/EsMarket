@@ -15,7 +15,6 @@
     </Window.Resources>
     <i:Interaction.Behaviors>
         <behaviors:EventToCommandBehavior Command="{Binding CloseCommand}" Event="Closing"/>
-        <behaviors1:FocusNextElementBehaviors />
     </i:Interaction.Behaviors>    
     <Grid>
         <Grid.Background>
@@ -33,22 +32,31 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,10,5">
                 <Label Content="Մուտքանուն"/>
                 <ComboBox x:Name="cmbLogin" ItemsSource="{Binding Logins}" SelectedItem="{Binding Login}" Text="{Binding Login}" 
+                          behaviors1:FocusBehavior.IsFocused="True"
                           IsEditable="True" Width="200" Height="25" 
                           HorizontalContentAlignment="Center" VerticalContentAlignment="Center" TabIndex="0">
                     <i:Interaction.Behaviors>
                         <behaviors1:FocusNextElementBehaviors />
-                    </i:Interaction.Behaviors>
-                    <i:Interaction.Triggers>
-                        <i:EventTrigger EventName="">
-                            <i:InvokeCommandAction Command="{Binding DataContext.GetSemiQERCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" />
-                        </i:EventTrigger>
-                    </i:Interaction.Triggers>
+                    </i:Interaction.Behaviors>                   
                     <ComboBox.InputBindings>
-                        <KeyBinding Key="Enter" Command="{Binding LoginCommnd}"/>
+                        <KeyBinding Key="Enter" Command="{Binding LoginCommand}"/>
                         <KeyBinding Key="Delete" Command="{Binding RemoveCommand}"/>
                     </ComboBox.InputBindings>
                     <ComboBox.ItemContainerStyle>
                         <Style TargetType="{x:Type ComboBoxItem}">
+                            
+                            <Setter Property="ContextMenu">
+                                <Setter.Value>
+                                    <ContextMenu>
+                                        <MenuItem Header="Հեռացնել"
+                                                  Command="{Binding PlacementTarget.Tag.RemoveLoginCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    </ContextMenu>
+                                </Setter.Value>
+                            </Setter>
+
+                            <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ComboBox}}" />
+                            
                             <Setter Property="commonBehaviors:ComboBoxItemHighlightBehavior.Enabled" Value="True" />
                             <Setter Property="commonBehaviors:ComboBoxItemHighlightBehavior.HighlightedItem"
                                     Value="{Binding DataContext.HighlightedItem, Mode=OneWayToSource, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}" />
@@ -67,10 +75,10 @@
                 <PasswordBox HorizontalAlignment="Right" Width="200" Height="25" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" TabIndex="1">
                     <i:Interaction.Behaviors>
                         <behaviors:PasswordBoxBindingBehavior Password="{Binding Password, Mode=TwoWay}" IsClear="{Binding IsClearPassword, Mode= OneWay}"/>
-                        <behaviors1:FocusNextElementBehaviors />
+                        <!--<behaviors1:FocusNextElementBehaviors />-->
                     </i:Interaction.Behaviors>
                     <PasswordBox.InputBindings>
-                        <KeyBinding Key="Enter" Command="{Binding LoginCommnd}"/>
+                        <KeyBinding Key="Enter" Command="{Binding LoginCommand}"/>
                     </PasswordBox.InputBindings>
                 </PasswordBox>
             </StackPanel>
@@ -78,8 +86,8 @@
                 <TextBlock Name="LblErrorMessage" Foreground="Red" FontWeight="Bold"  Text="{Binding LoginMessage}" TextWrapping="Wrap"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="100,5,30,0" >
-                <Button Content="Մուտք" Width="75" TabIndex="2" Command="{Binding LoginCommnd}" IsTabStop="True"/>
-                <Button Content="Թողնել" Width="75" TabIndex="3" Command="{Binding CloseCommnd}" IsTabStop="True"/>
+                <Button Content="Մուտք" Width="75" TabIndex="2" Command="{Binding LoginCommand}" IsTabStop="True"/>
+                <Button Content="Թողնել" Width="75" TabIndex="3" Command="{Binding CloseCommand}" IsTabStop="True"/>
             </StackPanel>
         </StackPanel>
     </Grid>

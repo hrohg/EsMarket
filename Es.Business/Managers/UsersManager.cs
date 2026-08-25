@@ -30,20 +30,28 @@ namespace ES.Business.Managers
         }
         public static EsUserModel VerifyLogin(string userName, SecureString password)
         {
-            IntPtr passwordBSTR = default(IntPtr);
-            string insecurePassword = "";
             try
             {
-                passwordBSTR = Marshal.SecureStringToBSTR(password);
-                insecurePassword = Marshal.PtrToStringBSTR(passwordBSTR);
-            }
-            catch
-            {
-                insecurePassword = "";
-            }
+                IntPtr passwordBSTR = default(IntPtr);
+                string insecurePassword = "";
+                try
+                {
+                    passwordBSTR = Marshal.SecureStringToBSTR(password);
+                    insecurePassword = Marshal.PtrToStringBSTR(passwordBSTR);
+                }
+                catch
+                {
+                    insecurePassword = "";
+                }
 
-            // immediately use insecurePassword (in local variable) value after decrypting it:
-            return ConvertEsUser(TryVerifyLocalLogin(userName, insecurePassword));
+                // immediately use insecurePassword (in local variable) value after decrypting it:
+                return ConvertEsUser(TryVerifyLocalLogin(userName, insecurePassword));
+            }
+            catch (Exception ex)
+            {
+                MessageManager.ShowMessage(ex.Message, "Չարտոնագրված միացում");
+                return null;
+            }
         }
         /// <summary>
         /// Convert EsUser to EsUserModel
@@ -174,6 +182,7 @@ namespace ES.Business.Managers
                 catch (EntityException ex)
                 {
                     MessageBox.Show("Սերվերն անհասանելի է:");
+                    //MessageBox.Show($"Սերվերն անհասանելի է:\n{DatabaseManager.GetConnectionString()}\n{ex.ToString()}");
                     return new EsUsers { UserId = -1 };
                 }
                 catch (Exception ex)
@@ -243,7 +252,7 @@ namespace ES.Business.Managers
                 }
                 catch (Exception ex)
                 {
-                    MessageManager.ShowMessage(ex.Message);
+                    MessageManager.ShowMessage(ex.Message, "Չարտոնագրված միացում");
                     return null;
                 }
 

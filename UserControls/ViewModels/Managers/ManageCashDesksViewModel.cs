@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Windows;
 using System.Windows.Input;
 using ES.Business.Managers;
 using ES.Common.Helpers;
@@ -38,6 +39,7 @@ namespace UserControls.ViewModels.Managers
         #region Contructors
         public ManageCashDesksViewModel()
         {
+            Items = new ObservableCollection<CashDesk>();
             Initialize();
         }
 
@@ -47,13 +49,31 @@ namespace UserControls.ViewModels.Managers
         private void Initialize()
         {
             Title = "Դրամարկղերի խմբագրում";
+
             Update();
+
+            CleanCommand = new RelayCommand(OnClean, () => { return Items != null && Items.Any(s => s.Id == SelectedItem.Id) && SelectedItem != null; });
         }
 
         private void Update()
         {
-            Items = new ObservableCollection<CashDesk>(CashDeskManager.GetAllCashDesks() ?? new List<CashDesk>());
-            SelectedItem = new CashDesk { MemberId = ApplicationManager.Member.Id , Id = Guid.NewGuid()};
+            var cashDasks = CashDeskManager.GetAllCashDesks();
+            foreach (var item in cashDasks)
+            {
+                if (Items.Any(s => s.Id == item.Id)) continue;
+                Items.Add(item);
+            }            
+            SelectedItem = new CashDesk { MemberId = ApplicationManager.Member.Id, Id = Guid.NewGuid() };
+        }
+        private void OnClean()
+        {
+            MessageBoxResult result = MessageBox.Show($"Դուք իսկապե՞ս ցանկանում եք մաքրել '{SelectedItem.Name}' դրամարկղը:", "Դրամարկղի մաքրում", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (result != MessageBoxResult.Yes) return;
+
+            if (!CashDeskManager.CleanCashDesk(SelectedItem.Id)) return;
+            SelectedItem.Total = 0;
+            Update();
+            MessageManager.OnMessage("Դրամարկղի խմբագրումն իրականացել է հաջողությամբ:");
         }
 
         #endregion Internal methods
@@ -87,7 +107,6 @@ namespace UserControls.ViewModels.Managers
             Update();
             MessageManager.OnMessage("Դրամարկղի ավելացումն իրականացել է հաջողությամբ:");
         }
-
         private ICommand _editCommand;
         public ICommand EditCommand { get { return _editCommand ?? (_editCommand = new RelayCommand(OnEdit, CanEdit)); } }
 
@@ -102,6 +121,7 @@ namespace UserControls.ViewModels.Managers
             Update();
             MessageManager.OnMessage("Դրամարկղի խմբագրումն իրականացել է հաջողությամբ:");
         }
+        public ICommand CleanCommand { get; private set; }
         #endregion
     }
 }

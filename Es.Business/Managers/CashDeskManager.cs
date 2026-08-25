@@ -104,9 +104,9 @@ namespace ES.Business.Managers
                 try
                 {
 
-                    var reg = db.AccountingRecords.Where(s => 
-                        s.MemberId == ApplicationManager.Instance.GetMember.Id && 
-                        s.RegisterDate >= startDate && 
+                    var reg = db.AccountingRecords.Where(s =>
+                        s.MemberId == ApplicationManager.Instance.GetMember.Id &&
+                        s.RegisterDate >= startDate &&
                         (s.Credit == (int)AccountingPlanEnum.AccountingReceivable || s.Debit == (int)AccountingPlanEnum.AccountingReceivable)).ToList();
 
                     Dictionary<Guid?, decimal> data = reg
@@ -163,6 +163,31 @@ namespace ES.Business.Managers
                 }
             }
         }
-    }
 
+        public static bool CleanCashDesk(Guid id)
+        {
+            using (var db = GetDataContext())
+            {
+                try
+                {
+                    var exItem = db.CashDesk.SingleOrDefault(s => s.Id == id && s.MemberId == ApplicationManager.MemberId);
+                    if (exItem == null)
+                    {
+                        return false;
+                    }
+
+                    exItem.Total = 0;
+
+                    db.SaveChanges();
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    MessageManager.OnMessage("Գործողության ընդհատում");
+                    MessageManager.OnMessage(ex.ToString());
+                    return false;
+                }
+            }
+        }
+    }
 }

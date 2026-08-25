@@ -1,33 +1,40 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interactivity;
 
 namespace ES.Login.Behaviors
 {
-    public class FocusNextElementBehaviors:Behavior<UIElement>    
+    public class FocusNextElementBehaviors : Behavior<UIElement>
     {
         protected override void OnAttached()
         {
             base.OnAttached();
-            AssociatedObject.KeyDown += AssociatedObjectLostKeyDown;
+            AssociatedObject.PreviewKeyDown += OnPreviewKeyDown;
         }
 
-        private void AssociatedObjectLostKeyDown(object sender, KeyEventArgs e)
+        private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Enter) return;
-            e.Handled = true;
-            var request = new TraversalRequest(FocusNavigationDirection.Next) { Wrapped = false };
-            AssociatedObject.MoveFocus(request);
+            if (e.Key != Key.Enter)
+                return;
 
+            e.Handled = true;
+
+            AssociatedObject.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var request =
+                    new TraversalRequest(FocusNavigationDirection.Next);
+
+                UIElement elementWithFocus =
+                    Keyboard.FocusedElement as UIElement;
+
+                elementWithFocus?.MoveFocus(request);
+            }));
         }
 
         protected override void OnDetaching()
         {
-            AssociatedObject.KeyDown -= AssociatedObjectLostKeyDown;
+            AssociatedObject.PreviewKeyDown -= OnPreviewKeyDown;
             base.OnDetaching();
         }
     }

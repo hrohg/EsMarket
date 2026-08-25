@@ -1,4 +1,6 @@
-﻿using System.Collections.ObjectModel;
+﻿using System;
+using System.Collections;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Linq;
 using System.Windows;
@@ -30,12 +32,12 @@ namespace UserControls.ControlPanel.Controls.ExtendedControls
             dataGrid.Columns.Clear();
 
             //Add Grid Columns
-            
+
             foreach (var value in dataGrid.ColumnMetadatas)
             {
                 if (dataGrid.Columns.All(c => c.Header.ToString() != value.Header))
                 {
-                    var column =  new DataGridTextColumn();
+                    var column = new DataGridTextColumn();
                     column.IsReadOnly = !value.IsEditable;
                     column.Header = value.Header;
                     column.Binding = new Binding(value.Property);
@@ -73,17 +75,31 @@ namespace UserControls.ControlPanel.Controls.ExtendedControls
                 if (dataGrid.Columns.All(c => c.Header.ToString() != value.Header))
                 {
                     var column = new SortableDataGridTextColumn()
-                            {
-                                Header = value.Header,
-                                Binding = new Binding(value.Property),
-                                SortMemberPath = value.Property,
-                                CanUserSort = true
-                            };
+                    {
+                        Header = value.Header,
+                        Binding = new Binding(value.Property),
+                        SortMemberPath = value.Property,
+                        CanUserSort = true
+                    };
                     dataGrid.Columns.Add(column);
                 }
             }
         }
 
+        public static readonly DependencyProperty SelectedItemsProperty =
+        DependencyProperty.Register("SelectedItems", typeof(IList), typeof(ExtendedDataGrid), new PropertyMetadata(default(IList)));
+
+        public new IList SelectedItems
+        {
+            get { return (IList)GetValue(SelectedItemsProperty); }
+            set { SetValue(SelectedItemsProperty, value); }
+        }
+
+        protected override void OnSelectionChanged(SelectionChangedEventArgs e)
+        {
+            base.OnSelectionChanged(e);
+            SetValue(SelectedItemsProperty, base.SelectedItems);
+        }
         #endregion Dependency properties
         public ExtendedDataGrid()
         {

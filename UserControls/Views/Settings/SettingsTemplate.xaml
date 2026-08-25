@@ -136,7 +136,7 @@
                                     </Grid>
                                 </GroupBox>
 
-                                <GroupBox Grid.Row="4" Header="Արհեստական բանականություն">
+                                <GroupBox Grid.Row="4" Header="ԱԲ">
                                     <Grid>
                                         <Grid.Resources>
                                             <Style TargetType="{x:Type TextBlock}">
@@ -154,7 +154,7 @@
                                             <RowDefinition/>
                                             <RowDefinition/>
                                         </Grid.RowDefinitions>
-                                        <CheckBox Grid.Row="0" IsChecked="{Binding EnableAI}" Content="Միացնել արհեստական բանականությունը" Margin="5"/>
+                                        <CheckBox Grid.Row="0" IsChecked="{Binding EnableAI}" Content="Միացնել արհեստական բանականությունը" IsEnabled="False" Margin="5"/>
                                         <CheckBox Grid.Row="1" IsChecked="{Binding NotifyAboutIncomingInvoices}" Content="Ծանուցում մուտքային ապրանքագրերի մասին" Margin="5" IsEnabled="{Binding EnableAI}"/>
                                     </Grid>
                                 </GroupBox>
@@ -192,6 +192,7 @@
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
@@ -556,21 +557,42 @@
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="Անվանում"/>
                                     <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SelectedBranch.Name}"/>
+                                    
                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="Հասցե"/>
                                     <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SelectedBranch.Address}"/>
+                                    
                                     <TextBlock Grid.Row="2" Grid.Column="0" Text="ՀՎՀՀ"/>
                                     <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SelectedBranch.Tin}" Width="150"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Գործ. հասցե"/>
-                                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SelectedBranch.SupplyAddress}" />
 
-                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Զեղչ կուտակային (%)"/>
-                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding SelectedBranch.DefaultDiscount, StringFormat='{}{0:#,0.##}', TargetNullValue=0}" Width="80" HorizontalContentAlignment="Right"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Գործ. տեսակ"/>
+                                    <ComboBox Grid.Row="3" Grid.Column="1" SelectedValue="{Binding SelectedBranch.DealTypeId}" DisplayMemberPath="Description" SelectedValuePath="Id" ItemsSource="{Binding SelectedBranch.DealTypes}" />
 
-                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Ակտիվ"/>
-                                    <CheckBox Grid.Row="5" Grid.Column="1" IsChecked="{Binding SelectedBranch.IsActive}" VerticalAlignment="Center" Margin="3"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Գործ. հասցե"/>
+                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding SelectedBranch.SupplyAddress}" />
+
+                                    <Separator Grid.Row="5" Grid.ColumnSpan="2"/>
+                                    
+                                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Բանկ"/>
+                                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding SelectedBranch.BankAccount.BankName}" />
+                                    
+                                    <TextBlock Grid.Row="7" Grid.Column="0" Text="Հաշվեհամար"/>
+                                    <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding SelectedBranch.BankAccount.BankAccountNumber}" />
+
+                                    <Separator Grid.Row="8" Grid.ColumnSpan="2"/>
+                                    
+                                    <TextBlock Grid.Row="9" Grid.Column="0" Text="Զեղչ կուտակային (%)"/>
+                                    <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding SelectedBranch.DefaultDiscount, StringFormat='{}{0:#,0.##}', TargetNullValue=0}" Width="80" HorizontalContentAlignment="Right"/>
+
+                                    <TextBlock Grid.Row="10" Grid.Column="0" Text="Ակտիվ"/>
+                                    <CheckBox Grid.Row="10" Grid.Column="1" IsChecked="{Binding SelectedBranch.IsActive}" VerticalAlignment="Center" Margin="3"/>
 
                                 </Grid>
                             </GroupBox>
@@ -683,33 +705,44 @@
                             </MultiBinding>
                         </TabItem.IsEnabled>
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition />
-                                </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="ServerSettings"/>
-                                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ServerSettings.Description}" IsReadOnly="True"/>
-
-                                <Separator Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"/>
-
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Backup"/>
-                                <Grid Grid.Row="2" Grid.Column="1" IsEnabled="{Binding ServerSettings.IsLocal}">
+                            <GroupBox Header="Տվյալների կրկնօրինակի ստեղծում">
+                                <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding ServerSettings.BackupDir}"/>
-                                    <Button Grid.Column="1" Content="Browse" Command="{Binding BrowseBackupPathCommand}"/>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Սերվեր" />
+                                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ServerSettings.Description}" IsReadOnly="True" Margin="3"/>
+
+                                    <!--<Separator Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"/>-->
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Կրկնօրինակի տեղադիրքը"/>
+                                    <Grid Grid.Row="1" Grid.Column="1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>   
+                                        <TextBox Grid.Column="0" Text="{Binding ServerSettings.BackupDir}" Margin="3"/>
+                                        <Button Grid.Column="1" Content="Ընտրել" Command="{Binding BrowseBackupPathCommand}" IsEnabled="{Binding ServerSettings.IsLocal}"/>
+                                        <Button Grid.Column="2" Content="Կրկնօրինակել" Command="{Binding BackupCommand}"/>
+                                    </Grid>
+
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Ինքնաշխատ կրկնօրինակում" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="3">
+                                        <CheckBox Content="Ակտիվ" IsChecked="{Binding ServerSettings.EnableBackupSchedule}" VerticalAlignment="Center" Margin="3 0"/>
+                                        <TextBox Text="{Binding ServerSettings.BackupScheduleInterval}" TextAlignment="Right" Width="70" Margin="3 0"/>
+                                        <TextBlock Text="Ժամ"/>
+                                    </StackPanel>
                                 </Grid>
-                            </Grid>
+                            </GroupBox>
                         </ScrollViewer>
                     </TabItem>
                 </TabControl>

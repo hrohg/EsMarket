@@ -9,12 +9,15 @@
                     xmlns:helpers1="clr-namespace:UserControls.Helpers"
                     xmlns:helper="clr-namespace:CashReg.Helper;assembly=CashReg"
                     xmlns:behaviors="clr-namespace:ES.Common.Behaviors;assembly=ES.Common"
+                    xmlns:converters="clr-namespace:UserControls.Converters"
+                    xmlns:ucbehaviors="clr-namespace:UserControls.Behaviors"
                     xmlns:products="clr-namespace:ES.Data.Models.Products;assembly=ES.Data">
 
 
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     <helpers1:EnumConverter x:Key="EnumConverter" />
     <helpers1:IntToEnumConverter x:Key="IntToEnumConverter" />
+    <converters:DecimalConverter x:Key="ValueConverter"/>
 
     <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
         <Setter Property="FontSize" Value="18"/>
@@ -111,7 +114,16 @@
                                             <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Product.CostPrice, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:#,#.##}, TargetNullValue=''}" Margin="3 1" TabIndex="6" HorizontalContentAlignment="Right"/>
 
                                             <TextBlock Grid.Row="2" Grid.Column="0" Text="Մինիմալ քանակ" HorizontalAlignment="Right"/>
-                                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Product.MinQuantity, TargetNullValue='', UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:#,#.##}}" Margin="3 1" TabIndex="6" HorizontalContentAlignment="Right"/>
+                                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Product.MinQuantity,
+                                                                                                 Converter={StaticResource ValueConverter}, 
+                                                                                                 UpdateSourceTrigger=LostFocus, 
+                                                                                                 Mode=TwoWay,
+                                                                                                 ValidatesOnExceptions=False,
+                                                                                                 ValidatesOnDataErrors=False,
+                                                                                                 UpdateSourceExceptionFilter={x:Null},
+                                                                                                 TargetNullValue='',                                                                                                 
+                                                                                                 StringFormat={}{0:#,#.##}}"
+                                                     Margin="3 1" TabIndex="6" HorizontalContentAlignment="Right"/>
 
                                             <GroupBox Grid.Row="0" Grid.Column="4" Grid.RowSpan="3" Header="Մանրածախ" ToolTip="Մնրածախ գին:\Եկամտաբերության տոկոս\nԳին\nԱպրանքի վրա կիրառվող զեղչ">
                                                 <Grid>
@@ -129,7 +141,17 @@
                                                     <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Product.ProfitPercent, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:#,0.##}, TargetNullValue=''}" TabIndex="7" HorizontalContentAlignment="Right"/>
 
                                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="Գին" HorizontalAlignment="Right" />
-                                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Path = Product.Price, UpdateSourceTrigger=PropertyChanged,StringFormat={}{0:#,0.##}, TargetNullValue='', Mode=TwoWay}" TabIndex="7" HorizontalContentAlignment="Right"/>
+                                                    <TextBox Grid.Row="1" Grid.Column="1" 
+                                                             Text="{Binding Product.Price, 
+                                                                            Converter={StaticResource ValueConverter}, 
+                                                                            UpdateSourceTrigger=LostFocus, 
+                                                                            Mode=TwoWay,
+                                                                            ValidatesOnExceptions=False,
+                                                                            ValidatesOnDataErrors=False,
+                                                                            UpdateSourceExceptionFilter={x:Null},
+                                                                            TargetNullValue=''}"
+                                                             ucbehaviors:EnterKeyUpdateBehavior.UpdateOnEnter="True" 
+                                                             TabIndex="7" HorizontalContentAlignment="Right"/>
 
                                                     <TextBlock Grid.Row="2" Grid.Column="0" Text="Զեղչ (%)" HorizontalAlignment="Right"/>
                                                     <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Product.Discount, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:#,0.##}, TargetNullValue=''}" TabIndex="8" HorizontalContentAlignment="Right" />
@@ -151,7 +173,16 @@
                                                     <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Product.DealerProfitPercent, UpdateSourceTrigger=PropertyChanged,TargetNullValue='', StringFormat={}{0:#,#.##}}" TabIndex="8" HorizontalContentAlignment="Right"/>
 
                                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="Գին" HorizontalAlignment="Right" />
-                                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Product.DealerPrice, UpdateSourceTrigger=PropertyChanged,TargetNullValue='', StringFormat={}{0:#,#.##}}" TabIndex="9" HorizontalContentAlignment="Right" />
+                                                    <TextBox Grid.Row="1" Grid.Column="1" 
+                                                             Text="{Binding Product.DealerPrice, 
+                                                                            Converter={StaticResource ValueConverter}, 
+                                                                            UpdateSourceTrigger=LostFocus, 
+                                                                            Mode=TwoWay,
+                                                                            ValidatesOnExceptions=False,
+                                                                            ValidatesOnDataErrors=False,
+                                                                            UpdateSourceExceptionFilter={x:Null}}" 
+                                                             ucbehaviors:EnterKeyUpdateBehavior.UpdateOnEnter="True"
+                                                             TabIndex="9" HorizontalContentAlignment="Right" />
 
                                                     <TextBlock Grid.Row="2" Grid.Column="0" Text="Զեղչ (%)" HorizontalAlignment="Right"/>
                                                     <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Product.DealerDiscount, UpdateSourceTrigger=PropertyChanged,TargetNullValue='', StringFormat={}{0:#,#.##}}" TabIndex="10" HorizontalContentAlignment="Right" />
@@ -224,7 +255,7 @@
                                                   ItemsSource="{Binding EcrDepartments}" 
                                                   DisplayMemberPath="Description" 
                                                   SelectedValuePath="Id" 
-                                                  SelectedValue="{Binding Product.TypeOfTaxes, Converter={StaticResource IntToEnumConverter}, ConverterParameter={x:Type helper:TypeOfTaxes}}" Margin="0 3" IsEditable="False"/>
+                                                  SelectedValue="{Binding Product.TypeOfTaxesValue}" Margin="0 3" IsEditable="False"/>
 
                                         <TextBlock Grid.Row="2" Grid.Column="0" Text="Նշումներ" HorizontalAlignment="Right"/>
                                         <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="5" Text="{Binding Product.Note, UpdateSourceTrigger=PropertyChanged}" Height="50" AcceptsReturn="True" TextWrapping="Wrap" VerticalAlignment="Top" TabIndex="5"/>
@@ -617,7 +648,6 @@
             <controls:WaitingCover Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
         </Grid>
     </DataTemplate>
-
 
     <DataTemplate DataType="{x:Type managers:ReeditProductsViewModel}">
         <Grid>

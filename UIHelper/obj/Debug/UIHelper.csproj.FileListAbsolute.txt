@@ -16,6 +16,7 @@ D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\ES.Common.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\Shared.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\CashReg.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\Xceed.Wpf.AvalonDock.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\EntityFramework.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\System.Windows.Interactivity.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\ES.Data.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\Newtonsoft.Json.dll
@@ -26,6 +27,7 @@ D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\ES.Common.pdb
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\Shared.pdb
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\Shared.dll.config
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\Xceed.Wpf.AvalonDock.pdb
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\EntityFramework.xml
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\System.Windows.Interactivity.xml
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\ES.Data.pdb
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\EsMarket.SharedData.pdb
@@ -55,5 +57,3 @@ D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\obj\Debug\UIHelper.cspr
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\obj\Debug\UIHelper.csproj.Up2Date
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\obj\Debug\UIHelper.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\obj\Debug\UIHelper.pdb
-D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\EntityFramework.dll
-D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\UIHelper\bin\Debug\EntityFramework.xml

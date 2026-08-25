@@ -13,7 +13,6 @@
         <ResourceDictionary Source="Reports/ViewProducts.xaml"/>
         <ResourceDictionary Source="Reports/CommodityTurnoverView.xaml"/>
 
-        <ResourceDictionary Source="View/Views/PackingListForSaler.xaml"/>
         <ResourceDictionary Source="Editors/ManageProducts.xaml"/>
         <ResourceDictionary Source="Editors/ManagePartners.xaml"/>
 
@@ -27,6 +26,7 @@
         <ResourceDictionary Source="Invoices/InternalWaybillTemplate.xaml"/>
 
         <!--Views-->
+        <ResourceDictionary Source="View/Views/PackingListForSaler.xaml"/>        
         <ResourceDictionary Source="Accountant/View/ViewAccountantTableTemplate.xaml"/>
         <ResourceDictionary Source="Accountant/View/ViewPartnersBalanceTemplate.xaml"/>
         <ResourceDictionary Source="View/Views/ProductHistoryTemplate.xaml"/>
@@ -44,7 +44,7 @@
 
     <DataTemplate DataType="{x:Type base:DocumentViewModel}">
         <Grid>
-            <ContentPresenter />
+            <ContentPresenter Content="{Binding}" />
             <controls:WaitingCover Visibility="Visible" />
         </Grid>
     </DataTemplate>

@@ -137,7 +137,7 @@ namespace ES.Business.ExcelManager
             }
             catch (Exception ex)
             {
-                MessageManager.ShowMessage(ex.Message + " " + nextRow + " տող");
+                MessageManager.ShowMessage(ex.Message + " " + nextRow + " տող", "Արտահանում");
                 return null;
             }
             finally
@@ -171,10 +171,11 @@ namespace ES.Business.ExcelManager
                         var product = new ProductModel(0, 0, true)
                         {
                             Code = xlWSh.Cells[nextRowIndex, 2].Text,
-                            Description = xlWSh.Cells[nextRowIndex, 3].Text,
+                            HcdCs = xlWSh.Cells[nextRowIndex, 3].Text,
+                            Description = xlWSh.Cells[nextRowIndex, 4].Text,
                             //Mu = xlWSh.Cells[nextRowIndex, 4].Text,
-                            Price = Math.Round(HgConvert.ToDecimal(xlWSh.Cells[nextRowIndex, 6].Text, CultureInfo.InvariantCulture), 2),
-                            HcdCs = xlWSh.Cells[nextRowIndex, 8].Text
+                            Price = Math.Round(HgConvert.ToDecimal(xlWSh.Cells[nextRowIndex, 7].Text, CultureInfo.InvariantCulture), 2),
+                            
                         };
                         product.Price +=addVAT ?  Math.Round((decimal) (product.Price * 20 / 100),2) : 0;
 
@@ -184,7 +185,7 @@ namespace ES.Business.ExcelManager
                             Product = product,
                             Code = product.Code,
                             Description = product.Description,
-                            Quantity = HgConvert.ToDecimal(xlWSh.Cells[nextRowIndex, 5].Text, CultureInfo.InvariantCulture),
+                            Quantity = HgConvert.ToDecimal(xlWSh.Cells[nextRowIndex, 6].Text, CultureInfo.InvariantCulture),
                             Price = product.Price,
                             Note = xlWSh.Cells[nextRowIndex, 8].Text
                         };

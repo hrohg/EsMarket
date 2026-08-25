@@ -103,6 +103,7 @@
     <Compile Include="Abstracts\TabBase.cs" />
     <Compile Include="Behaviors\ComboBoxItemHighlightBehavior.cs" />
     <Compile Include="Behaviors\EventToCommandBehavior.cs" />
+    <Compile Include="Behaviors\FocusExtension.cs" />
     <Compile Include="Behaviors\FocusNextBehaviors.cs" />
     <Compile Include="Behaviors\FocusPreviousElementBehaviors.cs" />
     <Compile Include="Behaviors\GetFocusBehavior.cs" />
@@ -127,7 +128,9 @@
     <Compile Include="Enumerations\SelectionMode.cs" />
     <Compile Include="Helpers\DispatcherWrapper.cs" />
     <Compile Include="Helpers\Ean13.cs" />
+    <Compile Include="Helpers\ExpressionSolver.cs" />
     <Compile Include="Helpers\ImageState.cs" />
+    <Compile Include="Helpers\SearchHelper.cs" />
     <Compile Include="Helpers\SerialPortReader.cs" />
     <Compile Include="Interfaces\IDispatcher.cs" />
     <Compile Include="Interfaces\IFindReplace.cs" />

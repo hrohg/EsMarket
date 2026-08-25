@@ -15,6 +15,7 @@ using ES.Data.Models.EsModels;
 using ES.Data.Models.Products;
 using ES.Market.Commands;
 using ES.Market.Config;
+using ES.Market.Managers;
 using ES.Market.Users;
 using ES.Market.Views.Reports.View;
 using ES.Market.Views.Reports.ViewModels;
@@ -28,13 +29,13 @@ using System.IO.Ports;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Forms;
 using System.Windows.Input;
 using System.Windows.Threading;
 using System.Xml.Serialization;
-using UserControls.ControlPanel.Controls;
 using UserControls.Enumerations;
 using UserControls.Helpers;
 using UserControls.Interfaces;
@@ -125,7 +126,7 @@ namespace ES.Market.ViewModels
             {
                 if (_productItemsToolsViewModel == null)
                 {
-                    _productItemsToolsViewModel = new ProductItemsToolsViewModel();
+                    _productItemsToolsViewModel = new ProductItemsToolsViewModel() { IsActive = true };
                     _productItemsToolsViewModel.OnManageProduct += OnManageProduct;
                     _productItemsToolsViewModel.OnProductItemSelected += OnSetProduct;
                     AddTools<ProductItemsToolsViewModel>(_productItemsToolsViewModel, false);
@@ -161,7 +162,6 @@ namespace ES.Market.ViewModels
 
         public int ProcessingProgressValue { get => ApplicationManager.Instance.ProgressValue; }
         public bool IsProcessing { get => ApplicationManager.Instance.IsProcessing; }
-
         public bool IsLocalMode { get { return _isLocalMode; } set { _isLocalMode = value; RaisePropertyChanged(IsLocalModeProperty); } }
         public ObservableCollection<InvoiceViewModel> Invoices = new ObservableCollection<InvoiceViewModel>();
         public ObservableCollection<MessageModel> Messages { get { return new ObservableCollection<MessageModel>(_messages.OrderByDescending(s => s.Date)); } set { _messages = value; RaisePropertyChanged(MessagesProperty); RaisePropertyChanged(MessageProperty); } }
@@ -189,7 +189,7 @@ namespace ES.Market.ViewModels
 
         #endregion Toolbar
 
-        #endregion
+        #endregion  
 
         #region Constructors
         public ShellViewModel()
@@ -200,8 +200,9 @@ namespace ES.Market.ViewModels
         {
             ApplicationManager.CashManager.BeginCashUpdateing -= BeginCashUpdateing;
             ApplicationManager.CashManager.CashUpdated -= CashUpdated;
-            _listenSerialPort = false;
+
             if (serialPortReader != null) serialPortReader.Dispose();
+            _listenSerialPort = false;
         }
         #endregion
 
@@ -226,17 +227,38 @@ namespace ES.Market.ViewModels
             Tools.Add(LogViewModel);
             AddDocument(new StartPageViewModel(this) { IsActive = false }); ;
 
+
+            if (!string.IsNullOrEmpty(ApplicationSettings.SettingsContainer.MemberSettings.ScannerPort))
+            {
+                MessageManager.OnMessage(new MessageModel(string.Format($"Log: Starting serial port reader on port {ApplicationSettings.SettingsContainer.MemberSettings.ScannerPort}"), MessageTypeEnum.Information));
+                serialPortReader = new SerialPortReader(ApplicationSettings.SettingsContainer.MemberSettings.ScannerPort, SerialPortDataReceivedCallBack);
+                serialPortReader.Start();
+            }
+
             LoadAutosavedInvoices();
-            serialPortReader = new SerialPortReader(ApplicationSettings.SettingsContainer.MemberSettings.ScannerPort, SerialPortDataReceivedCallBack);
-            serialPortReader.Start();
+            ApplicationManager.Instance.StartBackupSchadule();
         }
         private void SerialPortDataReceivedCallBack(string data)
         {
+            var window = System.Windows.Application.Current.MainWindow;
+
+            if (window == null)
+                return;
+
+            // 🔹 Check if window is active (focused)
+            if (!ApplicationManager.Instance.IsActive)
+                return;
+
+            // 🔹 Optional: ignore when minimized
+            if (window.WindowState == WindowState.Minimized)
+                return;
+
             var vm = ActiveTab; // Documents.SingleOrDefault(s => s.IsActive);
             //MessageManager.OnMessage(string.Format("Send message '{0}' to {1}", data, vm.Title));
             if (vm != null)
                 DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Send, () =>
                 {
+                    MessageManager.OnMessage(new MessageModel(string.Format($"Log: Serial port data send to: {vm}"), MessageTypeEnum.Information));
                     vm.SetExternalText(new ExternalTextImputEventArgs(data));
                 });
         }
@@ -260,7 +282,12 @@ namespace ES.Market.ViewModels
 
             LogOutCommand = new RelayCommand(OnLogoff);
             ChangePasswordCommand = new RelayCommand(OnChangePassword);
+            RemoveStockesCommand = MainMenuItemsManager.GetRemoveStockesCommand();
+            RemoveCashDesksCommand = MainMenuItemsManager.GetRemoveCashDesksCommand();
+            ReassignmentCommand = new RelayCommand(Reassign, CanReassign);
             //Data
+            RemoveInvoicesCommand = new RelayCommand<Tuple<InvoiceTypeEnum, InvoiceState>>(OnRemoveInvoices, CanRemoveInvoices);
+
             WriteOffProductsCommand = new RelayCommand(OnWriteOffProducts);
             GetReportCommand = new RelayCommand<ReportTypes>(OnGetReport);
 
@@ -271,6 +298,8 @@ namespace ES.Market.ViewModels
             //Tools
             BackupServerDataCommand = new RelayCommand(OnBackupData, CanBackupData);
             RestoreServerDataCommand = new RelayCommand(OnRestoreData, CanRestoreData);
+            CleanDataCommand = new RelayCommand(OnCleanData, CanCleanData);
+
             RedeemVaucherCommand = new RelayCommand(OnRedeemVaucher, CanRedeemVaucher);
 
             #region Settings
@@ -313,23 +342,9 @@ namespace ES.Market.ViewModels
                     default:
                         throw new ArgumentOutOfRangeException();
                 }
-                invoiceVm.Invoice.Reload(invoice.Invoice, ApplicationManager.Member.Id);
-                invoiceVm.Title = "AutoSave";
-                foreach (var invoiceItemsModel in invoice.InvoiceItems)
-                {
-                    var code = invoiceItemsModel.Code;
-                    var quantity = invoiceItemsModel.Quantity;
-                    invoiceVm.SetInvoiceItem(code);
-                    if (invoiceVm.InvoiceItem.Product == null)
-                    {
-                        continue;
-                    }
-                    invoiceVm.InvoiceItem.Quantity = quantity;
-                    invoiceVm.InvoiceItem.Price = invoiceItemsModel.Price;
-                    invoiceVm.InvoiceItem.DisplayOrder = (short)(invoiceVm.InvoiceItems.Count + 1);
-                    invoiceVm.AddInvoiceItem();
-                    invoiceVm.InvoiceItem = new InvoiceItemsModel();
-                }
+
+                invoiceVm.Title = $"AutoSave {invoice.Invoice.InvoiceNumber}";
+                invoiceVm.ReloadAsync(invoice);
                 AddInvoiceDocument(invoiceVm);
             }
         }
@@ -341,11 +356,8 @@ namespace ES.Market.ViewModels
                 case ViewInvoicesEnum.None:
                 case ViewInvoicesEnum.ByDetiles:
                     return true;
-                    break;
                 case ViewInvoicesEnum.ByStock:
                     return false;
-                    break;
-
                 default:
                     return false;
             }
@@ -393,10 +405,11 @@ namespace ES.Market.ViewModels
             {
                 if (doc != document && document.IsActive) doc.IsActive = false;
             }
-            //if (ActiveTab is InvoiceViewModel || ActiveTab is ProductManagerViewModel)
-            //{
-            //    ProductItemsToolsViewModel.IsActive = true;
-            //}
+            if (ActiveTab is InvoiceViewModel || ActiveTab is ProductManagerViewModel)
+            {
+                //TODO:
+                //ProductItemsToolsViewModel.IsActive = true; 
+            }
         }
 
         private void AddInvoiceDocument(InvoiceViewModel vm)
@@ -435,17 +448,19 @@ namespace ES.Market.ViewModels
 
         private void OnRemoveDocument(PaneViewModel vm)
         {
-            if (vm == null) return;
-            vm.OnClosed -= OnRemoveDocument;
-            if (vm is DocumentViewModel)
-            {
-                ((DocumentViewModel)vm).ActiveTabChangedEvent -= OnActiveTabChanged;
-            }
+            DocumentViewModel documentViewModel = vm as DocumentViewModel;
+            if (documentViewModel == null) return;
+
+            documentViewModel.Dispose();
+
+            documentViewModel.OnClosed -= OnRemoveDocument;
+            documentViewModel.ActiveTabChangedEvent -= OnActiveTabChanged;
 
             lock (_sync)
             {
-                Documents.Remove((DocumentViewModel)vm);
+                Documents.Remove(documentViewModel);
             }
+
             if (vm is InvoiceViewModel)
             {
                 ProductItemsToolsViewModel.OnProductItemSelected -= ((InvoiceViewModel)vm).OnSetProductItem;
@@ -471,6 +486,7 @@ namespace ES.Market.ViewModels
             vm.OnClosed += OnRemoveTools;
             vm.IsActive = true;
             vm.IsSelected = true;
+            vm.CanHide = false;
         }
 
         private void AddTools<T>(ToolsViewModel vm, bool allowDoublicate = true)
@@ -479,13 +495,14 @@ namespace ES.Market.ViewModels
             if (!allowDoublicate && exTools != null)
             {
                 //todo: Activate tab
-                exTools.IsActive = true;
-                exTools.IsSelected = true;
+                //exTools.IsActive = true;
+                //exTools.IsSelected = true;
 
-                exTools.IsVisible = true;
+                //exTools.IsVisible = true;
+                exTools.OnClosed -= OnRemoveTools;
                 Tools.Remove(exTools);
-                Tools.Add(exTools);
-                return;
+                //Tools.Add(exTools);
+                //return;
             }
             AddTools(vm);
         }
@@ -523,7 +540,7 @@ namespace ES.Market.ViewModels
                     //handle X key reate new sale invoice
                     if (ApplicationManager.IsInRole(UserRoleEnum.Seller) || ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller))
                     {
-                        OnGetInvoices(new Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount>(InvoiceTypeEnum.SaleInvoice, InvoiceState.New, MaxInvocieCount.All));
+                        OnGetInvoices(new Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount>(InvoiceTypeEnum.SaleInvoice, InvoiceState.New, MaxInvoiceCount.All));
                     }
                     return;
                 case Key.F3:
@@ -531,7 +548,7 @@ namespace ES.Market.ViewModels
                     //handle X key reate new sale invoice
                     if (ApplicationManager.IsInRole(UserRoleEnum.SaleManager))
                     {
-                        OnGetInvoices(new Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount>(InvoiceTypeEnum.PurchaseInvoice, InvoiceState.New, MaxInvocieCount.All));
+                        OnGetInvoices(new Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount>(InvoiceTypeEnum.PurchaseInvoice, InvoiceState.New, MaxInvoiceCount.All));
                     }
                     return;
                 case Key.F4:
@@ -539,7 +556,7 @@ namespace ES.Market.ViewModels
                     //handle X key reate new sale invoice
                     if (ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.StockKeeper))
                     {
-                        OnGetInvoices(new Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount>(InvoiceTypeEnum.MoveInvoice, InvoiceState.New, MaxInvocieCount.All));
+                        OnGetInvoices(new Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount>(InvoiceTypeEnum.MoveInvoice, InvoiceState.New, MaxInvoiceCount.All));
                     }
                     return;
                 case Key.F5:
@@ -551,7 +568,7 @@ namespace ES.Market.ViewModels
                     if (!ApplicationManager.IsInRole(UserRoleEnum.Manager)) return;
                     //handle X key reate new sale invoice
                     if (!ApplicationManager.IsInRole(UserRoleEnum.Seller)) break;
-                    OnGetInvoices(new Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount>(InvoiceTypeEnum.ProductOrder, InvoiceState.New, MaxInvocieCount.All));
+                    OnGetInvoices(new Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount>(InvoiceTypeEnum.ProductOrder, InvoiceState.New, MaxInvoiceCount.All));
                     return;
                 case Key.F8:
                     if (!ApplicationManager.IsInRole(UserRoleEnum.Manager)) return;
@@ -618,19 +635,20 @@ namespace ES.Market.ViewModels
 
         #endregion Base
 
-        private void OnNewMessage(MessageModel message)
+        private void OnNewMessage(MessageModel message, bool logMessage = true)
         {
             if (ApplicationManager.IsMainThread)
             {
-                LogViewModel.AddLog(message);
+                LogViewModel.AddLog(message, logMessage);
             }
             else
             {
                 if (System.Windows.Application.Current != null)
                 {
-                    System.Windows.Application.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(() => LogViewModel.AddLog(message)));
+                    System.Windows.Application.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(() => LogViewModel.AddLog(message, logMessage)));
                 }
             }
+
             if (_messages != null) _messages.Add(message);
             RaisePropertyChanged(MessagesProperty);
         }
@@ -660,8 +678,6 @@ namespace ES.Market.ViewModels
             {
                 return;
             }
-            //CreateLibraryBrowser();
-
 
             if (vm is ProductOrderViewModel)
             {
@@ -691,6 +707,7 @@ namespace ES.Market.ViewModels
             {
                 Tools.Add(vm);
             }
+            vm.IsActive = true;
         }
 
         private StockTakeModel GetOpeningStockTake(bool isClosed = false)
@@ -737,7 +754,7 @@ namespace ES.Market.ViewModels
                 });
             }
 
-            var selectItemId = SelectManager.GetSelectedItem(items).Select(s => (Guid)s.SelectedValue).FirstOrDefault();
+            var selectItemId = UserControls.ControlPanel.Controls.SelectManager.GetSelectedItem(items).Select(s => (Guid)s.SelectedValue).FirstOrDefault();
             return stockTakes.FirstOrDefault(s => s.Id == selectItemId);
         }
 
@@ -772,7 +789,7 @@ namespace ES.Market.ViewModels
                 default:
                     return false;
             }
-            return !ApplicationManager.IsEsServer;
+            //return !ApplicationManager.IsEsServer;
         }
 
         private void OnSyncronizeServerData(object o)
@@ -799,7 +816,6 @@ namespace ES.Market.ViewModels
             {
                 case InvoiceTypeEnum.None:
                     return;
-                    break;
                 case InvoiceTypeEnum.PurchaseInvoice:
                 case InvoiceTypeEnum.SaleInvoice:
                 case InvoiceTypeEnum.MoveInvoice:
@@ -871,26 +887,56 @@ namespace ES.Market.ViewModels
 
         private bool CanBackupData()
         {
-            return ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings != null && ApplicationManager.Instance.IsServerLocal || ApplicationManager.IsInRole(UserRoleEnum.Admin);
+            return !ApplicationManager.IsEsServer && (ApplicationManager.IsInRole(UserRoleEnum.DatabaseManager) || ApplicationManager.IsInRole(UserRoleEnum.DatabaseOperator) || ApplicationManager.IsInRole(UserRoleEnum.Moderator));
         }
         private void OnBackupData()
+        {
+            if (!CanBackupData()) return;
+
+            //bool isLocal = ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings != null && ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings.IsLocal;
+            string backupDir = ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings != null ? ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings.BackupDir : string.Empty;
+            DatabaseManager.BackupDatabase(backupDir);
+        }
+        private bool CanRestoreData()
+        {
+            return !ApplicationManager.IsEsServer && ApplicationManager.Instance.IsServerLocal && (ApplicationManager.IsInRole(UserRoleEnum.DatabaseManager) || ApplicationManager.IsInRole(UserRoleEnum.Admin));
+        }
+        private void OnRestoreData()
         {
             string backupDir = ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings != null ? ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings.BackupDir : string.Empty;
             bool isLocal = ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings != null && ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings.IsLocal;
             if (!ApplicationManager.IsInRole(UserRoleEnum.Moderator) && !isLocal) return;
 
-            DatabaseManager.BackupDatabase(ApplicationManager.Instance.GetDbName(), backupDir);
+            Action callback = () =>
+            {
+                MessageBox.Show("Տվյալների վերականգնումն իրականացել է հաջողությամբ: Ծրագիրը կփակվի:", "Տվյալների վերականգնում", MessageBoxButton.OK, MessageBoxImage.Information);
+                System.Windows.Application.Current.Shutdown();
+            };
+            DatabaseManager.RestoreDatabase(ApplicationManager.Instance.GetDbName(), backupDir, callback);
         }
-        private bool CanRestoreData()
+        private bool CanCleanData()
         {
-            return ApplicationManager.Instance.IsServerLocal || ApplicationManager.IsInRole(UserRoleEnum.Admin);
+            return ApplicationManager.IsInRole(UserRoleEnum.Moderator) || ApplicationManager.IsInRole(UserRoleEnum.DatabaseManager);
         }
-        private void OnRestoreData()
+        private void OnCleanData()
         {
-            string backupDir = ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings.BackupDir;
-            if (!ApplicationManager.Settings.SettingsContainer.MemberSettings.ServerSettings.IsLocal) return;
+            MessageBoxResult result = MessageBox.Show($"Դուք իսկապե՞ս ցանկանում եք մաքրել ողջ տվյալները '{ApplicationManager.Member.Name}' շտեմարանից:", "Տվյալների մաքրում", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (result != MessageBoxResult.Yes) return;
 
-            //DatabaseManager.RestoreDatabase(ApplicationManager.Instance.GetDbName(), backupDir);
+            UserControls.ControlPanel.Controls.InputBox inputBox = new UserControls.ControlPanel.Controls.InputBox("Մուտքագրել ակտիվացման կոդը:") { Title = "Ակտիվացում", InputValue = "ESDB-STKS-REST" };
+            if (inputBox.ShowDialog() != true || string.IsNullOrEmpty(inputBox.InputValue)) return;
+            DateTime? toDate = UIHelper.Managers.SelectManager.GetDate(DateTime.Today, "Տվյալների մաքրում", "Մաքրել տվյալները մինչև:");
+            if (toDate == null) return;
+
+            Action callBackAction = () =>
+            {
+                DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Send, () =>
+                {
+                    MessageBox.Show("Տվյալների մաքրումն ավարտված է, ծրագիրը կփակվի:", "Տվյալների մաքրում", MessageBoxButton.OK, MessageBoxImage.Information);
+                    System.Windows.Application.Current.Shutdown();
+                });
+            };
+            DatabaseManager.CleanData(inputBox.InputValue, toDate.Value, callBackAction);
         }
         #endregion
 
@@ -1032,7 +1078,6 @@ namespace ES.Market.ViewModels
                     break;
                 case MessageBoxResult.Cancel:
                     return;
-                    break;
                 case MessageBoxResult.Yes:
                     insertAll = true;
                     break;
@@ -1073,8 +1118,6 @@ namespace ES.Market.ViewModels
                         if (ProductsManager.InsertProduct(Convert(product)))
                             insertedProuctCount++;
                         break;
-
-                        break;
                     default:
                         throw new ArgumentOutOfRangeException();
                 }
@@ -1104,7 +1147,6 @@ namespace ES.Market.ViewModels
                     break;
                 case MessageBoxResult.Cancel:
                     return;
-                    break;
                 case MessageBoxResult.Yes:
                     insertAll = true;
                     break;
@@ -1156,7 +1198,6 @@ namespace ES.Market.ViewModels
                             insertedProuctCount++;
                         break;
 
-                        break;
                     default:
                         throw new ArgumentOutOfRangeException();
                 }
@@ -1195,6 +1236,8 @@ namespace ES.Market.ViewModels
                 }));
             }
         }
+
+
         #endregion
 
         #region Users
@@ -1309,7 +1352,7 @@ namespace ES.Market.ViewModels
                 switch (actionMode)
                 {
                     case EcrExecuiteActions.CheckConnection:
-                        message = ecServer.TryConnection() ? new MessageModel("ՀԴՄ կապի ստուգումն իրականացել է հաջողությամբ: " + ecServer.Result.Description, MessageTypeEnum.Success) : new MessageModel("ՀԴՄ կապի ստուգումը ձախողվել է:", MessageTypeEnum.Warning);
+                        message = ecServer.TryConnection() ? new MessageModel("ՀԴՄ կապի ստուգումն իրականացել է հաջողությամբ:" + ecServer.Result.Description, MessageTypeEnum.Success) : new MessageModel("ՀԴՄ կապի ստուգումը ձախողվել է:", MessageTypeEnum.Warning);
                         ApplicationManager.Instance.SetProgressValue("updateing", 100);
                         break;
                     case EcrExecuiteActions.OperatorLogin:
@@ -1457,8 +1500,7 @@ namespace ES.Market.ViewModels
             {
                 return;
             }
-            string content, title;
-            title = "Դրամարկղի մնացորդի դիտում";
+            string content = string.Empty, title = "Դրամարկղի մնացորդի դիտում";
             var cashDeskContent = string.Empty;
             if (!ApplicationManager.IsInRole(UserRoleEnum.Manager))
             {
@@ -1539,6 +1581,35 @@ namespace ES.Market.ViewModels
         {
             var vm = new SaleProductsViewModel(null);
             AddDocument(vm);
+        }
+
+        private bool CanRemoveInvoices(Tuple<InvoiceTypeEnum, InvoiceState> value)
+        {
+            return ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.Manager);
+        }
+        private void OnRemoveInvoices(Tuple<InvoiceTypeEnum, InvoiceState> value)
+        {
+            var invoices = GetInvoices(value.Item2, value.Item1, null);
+            if (invoices == null || !invoices.Any())
+            {
+                MessageManager.ShowMessage("Ցանկը դատարկ է:", "Ցանկի դատարկություն", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            invoices = SelectItemsManager.SelectInvoice(invoices, OrderInvoiceBy.CreatedDate, true);
+            if (invoices == null || !invoices.Any()) return;
+
+            var result = MessageManager.ShowMessage(string.Format("Դուք իսկապե՞ս ցանկանում եք ջնջել {0} փաստաթուղթ:", invoices.Count), "Փաստաթղթերի ջնջում", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (result != MessageBoxResult.Yes) return;
+            var removedCount = 0;
+            foreach (var invoice in invoices)
+            {
+                if (InvoicesManager.RemoveInvoice(invoice.Id))
+                {
+                    removedCount++;
+                }
+            }
+            MessageManager.ShowMessage(string.Format("Ջնջվել է {0} փաստաթուղթ:", removedCount), "Փաստաթղթերի ջնջում", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void OnWriteOffProducts(object o)
@@ -1693,7 +1764,7 @@ namespace ES.Market.ViewModels
 
         private void OnViewPackingList(object o)
         {
-            var tuple = o as Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount, OrderInvoiceBy>;
+            var tuple = o as Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount, OrderInvoiceBy>;
             if (tuple == null) return;
 
             var type = tuple.Item1;
@@ -1704,7 +1775,7 @@ namespace ES.Market.ViewModels
             var dates = UIHelper.Managers.SelectManager.GetDateIntermediate();
             if (dates == null) return;
 
-            if (tuple.Item3 == MaxInvocieCount.All)
+            if (tuple.Item3 == MaxInvoiceCount.All)
             {
                 if (state == InvoiceState.Approved)
                 {
@@ -1811,11 +1882,11 @@ namespace ES.Market.ViewModels
             }
             if (DatabaseManager.CheckConnection(DatabaseManager.CreateConnectionString(server.First())))
             {
-                MessageManager.OnMessage(new MessageModel("Սերվերի կապի ստաւոգումը հաջողվել է։", MessageTypeEnum.Information));
+                MessageManager.OnMessage(new MessageModel("Սերվերի կապի ստաուգումը հաջողվել է։", MessageTypeEnum.Information));
             }
             else
             {
-                MessageManager.OnMessage(new MessageModel("Սերվերի կապի ստաւոգումը ձախողվել է։", MessageTypeEnum.Warning));
+                MessageManager.OnMessage(new MessageModel("Սերվերի կապի ստաուգումը ձախողվել է։", MessageTypeEnum.Warning));
             }
         }
 
@@ -1858,7 +1929,8 @@ namespace ES.Market.ViewModels
         }
 
         #endregion ConvertConfigFileCommand
-
+        public ICommand RemoveStockesCommand { get; private set; }
+        public ICommand RemoveCashDesksCommand { get; private set; }
         private ICommand _manageStockesCommand;
 
         public ICommand ManageStockesCommand
@@ -1893,6 +1965,30 @@ namespace ES.Market.ViewModels
             AddDocument(new ManageCashDesksViewModel());
         }
 
+        public ICommand ReassignmentCommand { get; private set; }
+        private bool CanReassign()
+        {
+            return ApplicationManager.IsInRole(UserRoleEnum.Admin);
+        }
+        private async void Reassign()
+        {
+            if (!CanReassign()) return;
+
+            List<EsMemberModel> members = UserControls.Helpers.SelectItemsManager.SelectEsMembers(MembersManager.GetEsMembersForUser(), false);
+            if (!members.Any() || members.Count != 1) return;
+            bool reassignResult = await Task.Run(() => DatabaseManager.ReassignAsync(members.Single()));
+            if (reassignResult)
+            {
+                MessageBox.Show("Վերահասցեավորումն ավարտվել է հաջողությամբ: Շարունակելու համար հարկավոր է վերբեռնել ծրագիրը:", "Վերահասցեավորում");
+                System.Windows.Application.Current.Shutdown();
+            }
+            else
+            {
+                MessageBox.Show("Վերահասցեավորումը ձախողվել է:", "Վերահասցեավորում");
+            }
+        }
+
+
         #endregion Admin
 
         #region Documents
@@ -1903,10 +1999,10 @@ namespace ES.Market.ViewModels
 
         public ICommand GetInvoicesCommand
         {
-            get { return _getInvoicesCommand ?? (_getInvoicesCommand = new RelayCommand<Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount>>(OnGetInvoices, CanGetInvoices)); }
+            get { return _getInvoicesCommand ?? (_getInvoicesCommand = new RelayCommand<Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount>>(OnGetInvoices, CanGetInvoices)); }
         }
 
-        public bool CanGetInvoices(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount> tuple)
+        public bool CanGetInvoices(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount> tuple)
         {
             if (tuple == null) return false;
 
@@ -1940,7 +2036,7 @@ namespace ES.Market.ViewModels
                 case InvoiceTypeEnum.InventoryWriteOff:
                     return ApplicationManager.IsInRole(UserRoleEnum.Manager) && !ApplicationManager.IsInRole(UserRoleEnum.JuniorManager);
                 case InvoiceTypeEnum.ReturnFrom:
-                    return ApplicationManager.IsInRole(UserRoleEnum.Seller);
+                    return ApplicationManager.IsInRole(UserRoleEnum.Seller) && !ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller);
                 case InvoiceTypeEnum.ReturnTo:
                 case InvoiceTypeEnum.Statements:
                     return ApplicationManager.IsInRole(UserRoleEnum.Manager) || ApplicationManager.IsInRole(UserRoleEnum.JuniorManager);
@@ -1952,9 +2048,9 @@ namespace ES.Market.ViewModels
             }
         }
 
-        public void OnGetInvoices(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount> tuple)
+        public void OnGetInvoices(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount> tuple)
         {
-            //var tuple = o as Tuple<InvoiceType, InvoiceState, MaxInvocieCount>;
+            //var tuple = o as Tuple<InvoiceType, InvoiceState, MaxInvoiceCount>;
             if (tuple != null)
             {
                 var type = tuple.Item1;
@@ -2052,6 +2148,7 @@ namespace ES.Market.ViewModels
         }
 
         #endregion Get invoices command
+        public ICommand RemoveInvoicesCommand { get; private set; }
 
         public ICommand WriteOffProductsCommand { get; private set; }
 
@@ -2177,7 +2274,6 @@ namespace ES.Market.ViewModels
                     break;
                 case AccountingPlanEnum.BalanceDebetCredit:
                     return ApplicationManager.IsInRole(UserRoleEnum.SeniorCashier);
-                    break;
                 default:
                     throw new ArgumentOutOfRangeException("accountingPlan", accountingPlan, null);
             }
@@ -2595,6 +2691,9 @@ namespace ES.Market.ViewModels
                     break;
                 case ToolsEnum.ProductItems:
                     tool = new ProductItemsToolsViewModel();
+                    ((ProductItemsToolsViewModel)tool).OnManageProduct += OnManageProduct;
+                    ((ProductItemsToolsViewModel)tool).OnProductItemSelected += OnSetProduct;
+
                     AddTools<ProductItemsToolsViewModel>(tool, false);
                     break;
                 case ToolsEnum.Categories:
@@ -2642,25 +2741,26 @@ namespace ES.Market.ViewModels
         private bool CanGetStockTaking(ProjectCreationEnum? e)
         {
             if (e == null) return false;
+            bool result = false;
             switch (e.Value)
             {
                 case ProjectCreationEnum.New:
-                    return ApplicationManager.IsInRole(UserRoleEnum.Director) || ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.StockKeeper);
+                    result = ApplicationManager.IsInRole(UserRoleEnum.Director) || ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.StockKeeper);
                     break;
                 case ProjectCreationEnum.EditLast:
                 case ProjectCreationEnum.Edit:
-                    return ApplicationManager.IsInRole(UserRoleEnum.Director) || ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.StockKeeper) || ApplicationManager.IsInRole(UserRoleEnum.SeniorSeller) || ApplicationManager.IsInRole(UserRoleEnum.Manager) || ApplicationManager.IsInRole(UserRoleEnum.JuniorManager);
+                    result = ApplicationManager.IsInRole(UserRoleEnum.Director) || ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.StockKeeper) || ApplicationManager.IsInRole(UserRoleEnum.SeniorSeller) || ApplicationManager.IsInRole(UserRoleEnum.Manager) || ApplicationManager.IsInRole(UserRoleEnum.JuniorManager);
                     break;
                 case ProjectCreationEnum.View:
-                    return ApplicationManager.IsInRole(UserRoleEnum.Director) || ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.StockKeeper) || ApplicationManager.IsInRole(UserRoleEnum.Manager);
+                    result = ApplicationManager.IsInRole(UserRoleEnum.Director) || ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.StockKeeper) || ApplicationManager.IsInRole(UserRoleEnum.Manager);
                     break;
                 case ProjectCreationEnum.ViewLast:
-                    return ApplicationManager.IsInRole(UserRoleEnum.Director) || ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.StockKeeper) || ApplicationManager.IsInRole(UserRoleEnum.Manager) || ApplicationManager.IsInRole(UserRoleEnum.JuniorManager);
+                    result = ApplicationManager.IsInRole(UserRoleEnum.Director) || ApplicationManager.IsInRole(UserRoleEnum.SaleManager) || ApplicationManager.IsInRole(UserRoleEnum.StockKeeper) || ApplicationManager.IsInRole(UserRoleEnum.Manager) || ApplicationManager.IsInRole(UserRoleEnum.JuniorManager);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException();
             }
-            return true;
+            return result;
         }
 
         private void OnGetStockTaking(ProjectCreationEnum? e)
@@ -2773,6 +2873,7 @@ namespace ES.Market.ViewModels
 
         public ICommand BackupServerDataCommand { get; private set; }
         public ICommand RestoreServerDataCommand { get; private set; }
+        public ICommand CleanDataCommand { get; private set; }
         #endregion Settings
 
         #endregion Commands

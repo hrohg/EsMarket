@@ -263,8 +263,6 @@ namespace ES.Market.Views.Reports.ViewModels
                     break;
                 case ViewInvoicesEnum.ByZeroAmunt:
                     break;
-
-                    break;
                 default:
                     return false;
             }

@@ -133,7 +133,7 @@ namespace UserControls.Views.Accountant
                     var cashDesks = new List<Guid>();
                     DispatcherWrapper.Instance.Invoke(DispatcherPriority.Send, () =>
                     {
-                        cashDesks = SelectItemsManager.SelectCashDesks(null, true).Select(s => s.Id).ToList();
+                        cashDesks = SelectItemsManager.SelectCashDesks(CashDeskManager.GetCashDesks(), true).Select(s => s.Id).ToList();
                     });
                     list = AccountingRecordsManager.GetAccountingRecords(StartDate, EndDate, new List<int> { (int)actionEnum });
                     _accountingRecords = list.Where(s => (s.DebitGuidId != null && cashDesks.Contains(s.DebitGuidId.Value)) ||

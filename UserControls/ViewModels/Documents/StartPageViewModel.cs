@@ -40,7 +40,7 @@ namespace UserControls.ViewModels.Documents
             CanFloat = false;
             IsClosable = false;
 
-            OpenInvocieCommand = new RelayCommand<Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount>>(OnOpenInvoice, CanOpenInvoice);
+            OpenInvocieCommand = new RelayCommand<Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount>>(OnOpenInvoice, CanOpenInvoice);
             GetReportCommand = new RelayCommand<ReportTypes>(OnGetReport, CanGetReport);
             OpenCarculatorCommand = new RelayCommand(_parent.OnOpenCalc);
             ToolsCommand = new RelayCommand<ToolsEnum>(_parent.OnTools, _parent.CanOpenTools);
@@ -48,11 +48,11 @@ namespace UserControls.ViewModels.Documents
             ManageProductsProcessingCommand = new RelayCommand(OnManageProductsProcessing, CanManageProductProcessing);
         }       
 
-        public bool CanOpenInvoice(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount> tuple)
+        public bool CanOpenInvoice(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount> tuple)
         {
             return _parent.CanGetInvoices(tuple);
         }
-        private void OnOpenInvoice(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvocieCount> o)
+        private void OnOpenInvoice(Tuple<InvoiceTypeEnum, InvoiceState, MaxInvoiceCount> o)
         {
             _parent.OnGetInvoices(o);
         }
@@ -88,7 +88,7 @@ namespace UserControls.ViewModels.Documents
 
         private bool CanManageProductProcessing()
         {
-            return ApplicationManager.IsInRole(UserRoleEnum.Admin);
+            return ApplicationManager.IsInRole(UserRoleEnum.Manager);
         }
         private void OnManageProductsProcessing()
         {

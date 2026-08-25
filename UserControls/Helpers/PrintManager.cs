@@ -102,12 +102,13 @@ namespace UserControls.Helpers
             }
             catch (Exception ex)
             {
-                MessageManager.ShowMessage(ex.Message);
+                MessageManager.ShowMessage(ex.Message, "Տպում");
             }
         }
         public static void Print(Grid ctrl, string title, bool showDialog)
         {
             PrintEx(ctrl); return;
+
             var pDialog = new PrintDialog
             {
                 PageRangeSelection = PageRangeSelection.AllPages,
@@ -187,7 +188,7 @@ namespace UserControls.Helpers
             }
             catch (Exception ex)
             {
-                MessageManager.ShowMessage(ex.Message);
+                MessageManager.ShowMessage(ex.Message, "Տպում");
             }
         }
 
@@ -218,7 +219,7 @@ namespace UserControls.Helpers
             }
             catch (Exception ex)
             {
-                MessageManager.ShowMessage(ex.Message);
+                MessageManager.ShowMessage(ex.Message, "Տպում");
             }
         }
         #endregion
@@ -448,7 +449,7 @@ namespace UserControls.Helpers
             }
             catch (Exception ex)
             {
-                MessageManager.ShowMessage(ex.Message);
+                MessageManager.ShowMessage(ex.Message, "Տպում");
             }
         }
 
@@ -497,7 +498,7 @@ namespace UserControls.Helpers
             }
             catch (Exception ex)
             {
-                MessageManager.ShowMessage(ex.Message);
+                MessageManager.ShowMessage(ex.Message, "Տպում");
             }
         }
         public static void Print(UserControl ctrl, string printer)
@@ -546,7 +547,7 @@ namespace UserControls.Helpers
             }
             catch (Exception ex)
             {
-                MessageManager.ShowMessage(ex.Message);
+                MessageManager.ShowMessage(ex.Message, "Տպում");
             }
         }
         //public static void Print(UserControl ctrl, string printer)

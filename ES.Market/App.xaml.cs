@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Configuration;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using ES.Business.Helpers;
@@ -53,6 +54,7 @@ namespace ES.Market
                 loginVm.OnLogin += OnLogin;
                 loginVm.OnClosed += OnClosed;
                 loginVm.OnRemoveUser += OnRemoveUser;
+
                 return _loginWindow = new LoginWindow(loginVm);
             }
         }
@@ -119,6 +121,11 @@ namespace ES.Market
             {
                 //if(BeginTest()) return;
                 base.OnStartup(e);
+
+                // Use event handler signature for Activated status
+                this.Activated += (sender, args) => { };
+                this.Deactivated += (sender, args) => { };
+
                 this.DispatcherUnhandledException += Application_DispatcherUnhandledException;
             }
             catch (ApplicationException ex)
@@ -137,7 +144,6 @@ namespace ES.Market
         {
 
             return InvoicesManager.BeginTest();
-            return false;
         }
 
         private void Application_Startup(object sender, StartupEventArgs e)
@@ -150,11 +156,20 @@ namespace ES.Market
             dictionary = new ResourceDictionary { Source = new Uri("/UserControls;component/Views/Generic.xaml", UriKind.Relative) };
             Application.Current.Resources.MergedDictionaries.Add(dictionary);
 
+            //Task.Run(() =>
+            //{
+            //    const int hugeChars = 536870912; // ~1GB UTF-16 string
+            //    string str = new string('A', hugeChars);
+            //}
+            //);
+
             try
             {
                 _splash = new SplashScreen("Application.png");
                 //ApplicationManager.Instance.SetDataServer(null);
+
                 OnTryLogin();
+
                 if (Application.Current != null) Application.Current.Shutdown();
 
             }
@@ -165,12 +180,10 @@ namespace ES.Market
             }
         }
 
-        private void OnTryLogin()
+        private bool OnTryLogin()
         {
-            if (LoginWindow.ShowDialog() != null)
-            {
-
-            }
+            bool? result = LoginWindow.ShowDialog() == true;
+            return result.HasValue && result.Value;
         }
         private void OnClosed(bool isterminated)
         {
@@ -183,44 +196,50 @@ namespace ES.Market
 
         private void OnLogin(EsUserModel esuser, string login)
         {
-            if (esuser == null)
+            try
             {
-                LoginWindow.ShowDialog();
-            }
-            else
-            {
-                _splash.Show(true);
-
-                var generalSettings = GeneralSettings.LoadGeneralSettings();
-                _logins.Add(login);
-                generalSettings.LastLogins = _logins.ToList();
-                GeneralSettings.SaveGeneralSettings(generalSettings);
-
-                var members = MembersManager.GetMembersByUser(esuser.UserId);
-                if (members == null || members.Count == 0)
+                if (esuser == null)
                 {
-                    MessageBox.Show("Դուք ոչ մի համակարգում ընդգրկված չեք։ Ընդգրկվելու համար խնդրում ենք դիմել տնօրինություն կամ ծրագրային համակարգի ադմինիստրացիա։");
                     LoginWindow.ShowDialog();
                 }
                 else
                 {
-                    members = UserControls.Helpers.SelectItemsManager.SelectEsMembers(members, false);
-                    if (members.Any())
+                    _splash.Show(true);
+
+                    var generalSettings = GeneralSettings.LoadGeneralSettings();
+                    _logins.Add(login);
+                    generalSettings.LastLogins = _logins.ToList();
+                    GeneralSettings.SaveGeneralSettings(generalSettings);
+
+                    var members = MembersManager.GetMembersByUser(esuser.UserId);
+                    if (members == null || members.Count == 0)
                     {
-                        ApplicationManager.Instance.SetEsMember = members.Single();
-                        EsExceptionBox.Instance.Company = new Reporter() { Company = ApplicationManager.Instance.GetMember.Name, User = String.Format("{0} (mobile:{1} mail:{2})", esuser.FullName, esuser.Mobile, esuser.Email) };
-                        try
-                        { Market.ShowDialog(); }
-                        catch (Exception e)
-                        {
-                            if (Application.Current != null) DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Send, () => { EsExceptionBox.Instance.OnException(e); });
-                        }
+                        MessageBox.Show("Դուք ոչ մի համակարգում ընդգրկված չեք։ Ընդգրկվելու համար խնդրում ենք դիմել տնօրինություն կամ ծրագրային համակարգի ադմինիստրացիա։");
+                        LoginWindow.ShowDialog();
                     }
                     else
                     {
-                        Shutdown();
+                        members = UserControls.Helpers.SelectItemsManager.SelectEsMembers(members, false);
+                        if (members.Any())
+                        {
+                            ApplicationManager.Instance.SetEsMember = members.Single();
+                            EsExceptionBox.Instance.Company = new Reporter() { Company = ApplicationManager.Instance.GetMember.Name, User = String.Format("{0} (mobile:{1} mail:{2})", esuser.FullName, esuser.Mobile, esuser.Email) };
+
+
+                            MainWindow = Market;
+                            Market.ShowDialog();
+                        }
+                        else
+                        {
+                            Shutdown();
+                        }
                     }
                 }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Մուտքի ձախողում: Խնդրում ենք կապվել սպասարկման թիմի հետ: {ex.Message}", "Սխալ", MessageBoxButton.OK, MessageBoxImage.Error);
+                Application.Current.Shutdown();
             }
         }
         private void OnRemoveUser(string userName)
