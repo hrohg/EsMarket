@@ -5,6 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ES.Business.Helpers;
 using ES.Business.Managers;
@@ -30,8 +34,6 @@ namespace ES.Market
         #endregion Internal fields
 
         #region Internal properties
-        private SplashScreen _splash;
-
         #region LoginWindow
         private LoginWindow _loginWindow;
         private LoginWindow LoginWindow
@@ -165,7 +167,6 @@ namespace ES.Market
 
             try
             {
-                _splash = new SplashScreen("Application.png");
                 //ApplicationManager.Instance.SetDataServer(null);
 
                 OnTryLogin();
@@ -204,7 +205,7 @@ namespace ES.Market
                 }
                 else
                 {
-                    _splash.Show(true);
+                    ShowSplash();
 
                     var generalSettings = GeneralSettings.LoadGeneralSettings();
                     _logins.Add(login);
@@ -227,6 +228,7 @@ namespace ES.Market
 
 
                             MainWindow = Market;
+                            PlaceOnLoginScreen(Market);
                             Market.ShowDialog();
                         }
                         else
@@ -242,6 +244,86 @@ namespace ES.Market
                 Application.Current.Shutdown();
             }
         }
+        /// <summary>
+        /// Gets the working area (in WPF units) of the monitor where the login window is (was) shown.
+        /// </summary>
+        private bool TryGetLoginScreen(out Rect screen, out Matrix fromDevice)
+        {
+            screen = Rect.Empty;
+            fromDevice = Matrix.Identity;
+
+            var source = _loginWindow != null ? PresentationSource.FromVisual(_loginWindow) as HwndSource : null;
+            if (source == null || source.CompositionTarget == null) return false;
+
+            // Screen works in device pixels, WPF in device independent units.
+            var area = System.Windows.Forms.Screen.FromHandle(source.Handle).WorkingArea;
+            fromDevice = source.CompositionTarget.TransformFromDevice;
+            screen = new Rect(fromDevice.Transform(new Point(area.Left, area.Top)),
+                              fromDevice.Transform(new Point(area.Right, area.Bottom)));
+            return true;
+        }
+
+        /// <summary>
+        /// Shows the splash image on the login window's monitor until the application becomes responsive.
+        /// The WPF SplashScreen class is not used, because it always opens on the primary monitor.
+        /// </summary>
+        private void ShowSplash()
+        {
+            var image = new BitmapImage(new Uri("pack://application:,,,/ES.Market;component/Application.png"));
+            Rect screen;
+            Matrix fromDevice;
+            var hasScreen = TryGetLoginScreen(out screen, out fromDevice);
+
+            var splash = new Window
+            {
+                WindowStyle = WindowStyle.None,
+                AllowsTransparency = true,
+                Background = Brushes.Transparent,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                ShowActivated = false,
+                IsHitTestVisible = false,
+                Width = image.PixelWidth * fromDevice.M11,
+                Height = image.PixelHeight * fromDevice.M22,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                Content = new Image { Source = image, Stretch = Stretch.Fill }
+            };
+            if (hasScreen)
+            {
+                splash.WindowStartupLocation = WindowStartupLocation.Manual;
+                splash.Left = screen.Left + (screen.Width - splash.Width) / 2;
+                splash.Top = screen.Top + (screen.Height - splash.Height) / 2;
+            }
+            splash.Show();
+
+            // Draw it now: the UI thread is busy loading right after this call.
+            Dispatcher.Invoke(() => { }, DispatcherPriority.Render);
+            // Runs when the UI thread is free again, i.e. when the next window has been laid out.
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(splash.Close));
+        }
+
+        /// <summary>
+        /// Opens the window on the monitor where the login window is (was) shown.
+        /// </summary>
+        private void PlaceOnLoginScreen(Window window)
+        {
+            Rect screen;
+            Matrix fromDevice;
+            if (!TryGetLoginScreen(out screen, out fromDevice)) return;
+
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Width = Math.Max(window.MinWidth, screen.Width * 0.8);
+            window.Height = Math.Max(window.MinHeight, screen.Height * 0.8);
+            window.Left = screen.Left + Math.Max(0, (screen.Width - window.Width) / 2);
+            window.Top = screen.Top + Math.Max(0, (screen.Height - window.Height) / 2);
+
+            // WPF maximizes an initially maximized window on the primary monitor, ignoring Left/Top,
+            // so maximize it once it is placed, but before it becomes visible.
+            if (window.WindowState != WindowState.Maximized) return;
+            window.WindowState = WindowState.Normal;
+            window.SourceInitialized += (s, e) => window.WindowState = WindowState.Maximized;
+        }
+
         private void OnRemoveUser(string userName)
         {
             var generalSettings = GeneralSettings.LoadGeneralSettings();

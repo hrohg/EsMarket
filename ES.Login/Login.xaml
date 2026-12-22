@@ -28,7 +28,7 @@
             <RowDefinition  Height="*"/>
             <RowDefinition Height="150"/>
         </Grid.RowDefinitions>
-        <StackPanel Grid.Column="1" Grid.Row="1" VerticalAlignment="Bottom" Margin="0,0,10,20">
+        <StackPanel Grid.Column="1" Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Bottom" Margin="0,0,10,20">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,10,5">
                 <Label Content="Մուտքանուն"/>
                 <ComboBox x:Name="cmbLogin" ItemsSource="{Binding Logins}" SelectedItem="{Binding Login}" Text="{Binding Login}" 
@@ -72,7 +72,8 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,10,5">
                 <Label Content="Գաղտնաբառ" />
-                <PasswordBox HorizontalAlignment="Right" Width="200" Height="25" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" TabIndex="1">
+                <PasswordBox x:Name="PasswordInput" behaviors1:PasswordInputWarningBehavior.IsEnabled="True"
+                             HorizontalAlignment="Right" Width="200" Height="25" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" TabIndex="1">
                     <i:Interaction.Behaviors>
                         <behaviors:PasswordBoxBindingBehavior Password="{Binding Password, Mode=TwoWay}" IsClear="{Binding IsClearPassword, Mode= OneWay}"/>
                         <!--<behaviors1:FocusNextElementBehaviors />-->
@@ -82,6 +83,10 @@
                     </PasswordBox.InputBindings>
                 </PasswordBox>
             </StackPanel>
+            <!--MinHeight reserves two lines, so the fields do not jump when the warning appears-->
+            <TextBlock Text="{Binding ElementName=PasswordInput, Path=(behaviors1:PasswordInputWarningBehavior.Warning)}"
+                       Foreground="#C75000" FontSize="11" Width="200" MinHeight="30" Margin="0,0,10,2"
+                       HorizontalAlignment="Right" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <TextBlock Name="LblErrorMessage" Foreground="Red" FontWeight="Bold"  Text="{Binding LoginMessage}" TextWrapping="Wrap"/>
             </StackPanel>
