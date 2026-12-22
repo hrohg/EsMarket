@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
+using System.Runtime.Serialization.Formatters.Binary;
 using System.Xml.Serialization;
 using CashReg.Helper;
 using CashReg.Interfaces;
@@ -266,6 +268,7 @@ namespace ES.Common.Models
             }
         }
 
+        /// <summary>No longer used: the address of the ECR service is entered as Ip and Port. Kept for the format of the settings file</summary>
         public EcrServiceSettings EcrServiceSettings { get; set; }
 
         public bool IsActive
@@ -419,6 +422,38 @@ namespace ES.Common.Models
         #endregion Internal methods
 
         #region External methods
+
+        /// <summary>The saved data as bytes: to copy the settings and to see whether they were changed</summary>
+        public byte[] GetData()
+        {
+            using (var stream = new MemoryStream())
+            {
+                new BinaryFormatter().Serialize(stream, this);
+                return stream.ToArray();
+            }
+        }
+
+        /// <summary>Independent copy, for editing</summary>
+        public EcrConfig Clone()
+        {
+            using (var stream = new MemoryStream(GetData()))
+            {
+                return (EcrConfig)new BinaryFormatter().Deserialize(stream);
+            }
+        }
+
+        /// <summary>
+        /// Takes over all saved data of the other settings. The object itself stays the same, because it is
+        /// also referenced as the active ECR (MemberSettings.EcrConfig).
+        /// </summary>
+        public void CopyFrom(EcrConfig source)
+        {
+            var copy = source.Clone();
+            var members = FormatterServices.GetSerializableMembers(typeof(EcrConfig));
+            FormatterServices.PopulateObjectMembers(this, members, FormatterServices.GetObjectData(copy, members));
+            _paymentSystemOptions = source._paymentSystemOptions;
+            RaisePropertyChanged(string.Empty); // all properties
+        }
 
         public static EcrSettings Convert(EcrConfig config)
         {

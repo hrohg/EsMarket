@@ -282,6 +282,7 @@ namespace ES.Business.Helpers
         private List<EcrConfig> _ecrModels;
         private bool _useUnicCode;
 
+        // No longer used. Kept: the settings file is binary, versions without this field could not read each other's files
         private EcrServiceSettings _ecrServiceSettings;
 
         [XmlIgnore]
@@ -395,28 +396,6 @@ namespace ES.Business.Helpers
         public static bool Save(MemberSettings memberSettings, int memberId)
         {
             return memberSettings.Save(memberId);
-        }
-
-        public static bool SaveEcrService(EcrConfig config, int memberId)
-        {
-            string settingsFilePath = PathHelper.GetMemberEcrServiceFilePath(memberId);
-            if (string.IsNullOrEmpty(settingsFilePath)) return false;
-            FileStream fs = new FileStream(settingsFilePath, FileMode.OpenOrCreate);
-            XmlSerializer serializer = new XmlSerializer(typeof(EcrConfig));
-            try
-            {
-                serializer.Serialize(fs, config);
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-            finally
-            {
-                fs.Close();
-            }
-
         }
 
         //public List<ItemsForChoose> GetSecondaryScreens()

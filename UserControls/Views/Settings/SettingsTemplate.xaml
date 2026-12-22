@@ -76,23 +76,7 @@
                                             <ColumnDefinition Width="200"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition/>
-                                            <RowDefinition/>
-                                        </Grid.RowDefinitions>
-                                        <CheckBox  Grid.Row="0" Grid.Column="1" IsChecked="{Binding IsEcrActivated}" Content="Ակտիվացնել կապը ՀԴՄ-ի հետ" Margin="5"/>
-
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="ՀԴՄ-ի սերվերի տվյալներ"/>
-                                        <Grid Grid.Row="1" Grid.Column="1" IsEnabled="{Binding  IsEcrActivated}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBox Grid.Column="0" Text="{Binding EcrServiceSettings.Ip}"/>
-                                            <TextBox Grid.Column="1" Text="{Binding EcrServiceSettings.Port, TargetNullValue=0}" Width="50" HorizontalContentAlignment="Right"/>
-                                            <CheckBox Grid.Column="2" IsChecked="{Binding EcrServiceSettings.IsActive}" Content="Ակտիվացնել" VerticalAlignment="Center"/>
-                                        </Grid>
+                                        <CheckBox Grid.Column="1" IsChecked="{Binding IsEcrActivated}" Content="Ակտիվացնել կապը ՀԴՄ-ի հետ" Margin="5"/>
                                     </Grid>
                                 </GroupBox>
 
@@ -365,17 +349,65 @@
                             No horizontal scrolling: the panel wraps the columns to the next row when the window is narrow-->
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                             <WrapPanel>
+                                <WrapPanel.Resources>
+                                    <Style x:Key="EcrButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Setter Property="Width" Value="NaN"/>
+                                        <Setter Property="Height" Value="NaN"/>
+                                        <Setter Property="MinWidth" Value="90"/>
+                                        <Setter Property="MinHeight" Value="25"/>
+                                        <Setter Property="Margin" Value="3"/>
+                                        <Setter Property="Padding" Value="10 2"/>
+                                    </Style>
+                                    <!--Icon and text of a button; pale when the button is disabled-->
+                                    <Style x:Key="EcrButtonContentStyle" TargetType="{x:Type StackPanel}">
+                                        <Setter Property="Orientation" Value="Horizontal"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsEnabled" Value="False">
+                                                <Setter Property="Opacity" Value="0.4"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                    <Style x:Key="EcrButtonIconStyle" TargetType="{x:Type Path}">
+                                        <Setter Property="Width" Value="12"/>
+                                        <Setter Property="Height" Value="12"/>
+                                        <Setter Property="Stretch" Value="Uniform"/>
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                        <Setter Property="Margin" Value="0 0 3 0"/>
+                                    </Style>
+                                </WrapPanel.Resources>
+
                                 <!--ECR list-->
                                 <GroupBox Header="ՀԴՄ ցուցակ" Width="428" Margin="3">
                                     <DockPanel>
-                                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0 5 0 0">
-                                            <Button Content="Նոր" Command="{Binding Path=NewEcrSettingsCommand}" MinWidth="100" Width="NaN" CommandParameter="{x:Static helper:EcrExecuiteActions.OperatorLogin}"/>
-                                            <Button Content="{Binding ManageButtonContent}" Command="{Binding Path=ManageEcrSettingsCommand}" MinWidth="100" Width="NaN" CommandParameter="{x:Static helper:EcrExecuiteActions.OperatorLogin}"/>
-                                            <Button Content="Հիշել (service)" Command="{Binding Path=SaveEcrServiceSettingsCommand}" MinWidth="100" Width="NaN" CommandParameter="{x:Static helper:EcrExecuiteActions.OperatorLogin}"/>
+                                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0 3">
+                                            <Button Style="{StaticResource EcrButtonStyle}" Command="{Binding NewEcrCommand}">
+                                                <StackPanel Style="{StaticResource EcrButtonContentStyle}">
+                                                    <Path Style="{StaticResource EcrButtonIconStyle}" Fill="#2E8B57" Data="M5,0 H7 V5 H12 V7 H7 V12 H5 V7 H0 V5 H5 Z"/>
+                                                    <TextBlock Text="Նոր"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource EcrButtonStyle}" Command="{Binding EditEcrCommand}">
+                                                <StackPanel Style="{StaticResource EcrButtonContentStyle}">
+                                                    <Path Style="{StaticResource EcrButtonIconStyle}" Fill="#1F6FB2" Data="M0,9.5 L7,2.5 L9.5,5 L2.5,12 H0 Z M7.9,1.6 L9.2,0.3 Q9.6,0 10,0.3 L11.7,2 Q12,2.4 11.7,2.8 L10.4,4.1 Z"/>
+                                                    <TextBlock Text="Խմբագրել"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource EcrButtonStyle}" Command="{Binding RemoveEcrCommand}">
+                                                <StackPanel Style="{StaticResource EcrButtonContentStyle}">
+                                                    <Path Style="{StaticResource EcrButtonIconStyle}" Fill="#C0392B" Data="F0 M4,0 H8 V1.2 H11.5 V2.6 H0.5 V1.2 H4 Z M1.5,3.6 H10.5 L9.8,12 H2.2 Z M4,5 V10.6 H5 V5 Z M7,5 V10.6 H8 V5 Z"/>
+                                                    <TextBlock Text="Հեռացնել"/>
+                                                </StackPanel>
+                                            </Button>
                                         </StackPanel>
-                                        <DataGrid MinHeight="150" ItemsSource="{Binding EcrSettings, Mode=OneWay}" SelectedItem="{Binding SelectedEcrSettings}" 
+                                        <DataGrid MinHeight="150" ItemsSource="{Binding EcrSettings, Mode=OneWay}" SelectedItem="{Binding SelectedEcr}" IsReadOnly="True" SelectionMode="Single"
                                                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                                                   AlternatingRowBackground ="GhostWhite" AlternationCount="2">
+                                            <!--Not an InputBinding: the cells handle the mouse click, so it does not get there-->
+                                            <i:Interaction.Triggers>
+                                                <i:EventTrigger EventName="MouseDoubleClick">
+                                                    <i:InvokeCommandAction Command="{Binding EditEcrCommand}"/>
+                                                </i:EventTrigger>
+                                            </i:Interaction.Triggers>
                                             <DataGrid.Columns>
                                                 <DataGridTemplateColumn Header="Սերվեր IP" CanUserSort="True" SortMemberPath="Code">
                                                     <DataGridTemplateColumn.CellTemplate>
@@ -412,9 +444,23 @@
 
                                 <!--Settings of the ECR selected in the list-->
                                 <GroupBox Header="ՀԴՄ կարգաբերումներ" Width="428" Margin="3">
-                                        <Grid>
+                                    <!--The background makes the empty places react to the right click too-->
+                                    <DockPanel Background="Transparent">
+                                        <DockPanel.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="Կապի ստուգում" Command="{Binding ExecuteEcrActionCommand}" CommandParameter="{x:Static helper:EcrExecuiteActions.CheckConnection}"/>
+                                                <MenuItem Header="Օպերատորի ստուգում" Command="{Binding ExecuteEcrActionCommand}" CommandParameter="{x:Static helper:EcrExecuiteActions.OperatorLogin}"/>
+                                                <Separator/>
+                                                <!--Disabled until the ECR service can take its configuration from the program-->
+                                                <MenuItem Header="Կարգավորել ՀԴՄ ծառայությունը" IsEnabled="False" ToolTip="Հասանելի կլինի ՀԴՄ ծառայության հաջորդ տարբերակում" ToolTipService.ShowOnDisabled="True"/>
+                                                <Separator/>
+                                                <MenuItem Header="Չեղարկել խմբագրումը" Command="{Binding CancelEcrEditingCommand}"/>
+                                            </ContextMenu>
+                                        </DockPanel.ContextMenu>
+                                        <Button DockPanel.Dock="Bottom" Style="{StaticResource EcrButtonStyle}" HorizontalAlignment="Right" Content="{Binding ApplyEcrButtonContent}" Command="{Binding ApplyEcrCommand}"/>
+                                        <Grid IsEnabled="{Binding IsEcrEditing}">
                                             <Grid.Resources>
-                                                <Style TargetType="{x:Type TextBlock}">
+                                                <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
                                                     <Setter Property="Margin" Value="3"/>
                                                     <Setter Property="HorizontalAlignment" Value="Right"/>
                                                     <Setter Property="VerticalAlignment" Value="Center"/>
@@ -497,25 +543,24 @@
                                                 <RowDefinition/>
                                                 <RowDefinition/>
                                                 <RowDefinition/>
-                                                <RowDefinition/>
                                             </Grid.RowDefinitions>
                                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Սերվեր IP"/>
                                             <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SelectedEcrSettings.Ip, UpdateSourceTrigger=PropertyChanged}"/>
                                             <TextBlock Grid.Row="1" Grid.Column="0" Text="Սերվեր Port"/>
-                                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SelectedEcrSettings.Port, TargetNullValue=''}" Width="100" HorizontalContentAlignment="Right"/>
+                                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding EcrPort, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="100" HorizontalContentAlignment="Right"/>
                                             <TextBlock Grid.Row="2" Grid.Column="0" Text="ՀԴՄ գաղտնաբառ"/>
-                                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SelectedEcrSettings.Password}"/>
+                                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SelectedEcrSettings.Password, UpdateSourceTrigger=PropertyChanged}"/>
                                             <TextBlock Grid.Row="3" Grid.Column="0" Text="Գրանցման համար"/>
                                             <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SelectedEcrSettings.Crn}"/>
                                             <TextBlock Grid.Row="4" Grid.Column="0" Text="Օպերատոր"/>
                                             <Grid Grid.Row="4" Grid.Column="1" HorizontalAlignment="Left">
-                                                <TextBox  Text="{Binding SelectedEcrSettings.EcrCashier.Cashier, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="100" Padding="0 0 26 0" HorizontalContentAlignment="Right"/>
+                                                <TextBox  Text="{Binding EcrOperator, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="100" Padding="0 0 26 0" HorizontalContentAlignment="Right"/>
                                                 <Button Style="{StaticResource EcrLoadButtonStyle}" Command="{Binding Path=ExecuteEcrActionCommand}" CommandParameter="{x:Static helper:EcrExecuiteActions.GetOperatorsList}"/>
                                             </Grid>
                                             <TextBlock Grid.Row="5" Grid.Column="0" Text="Գաղտնաբառ"/>
-                                            <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding SelectedEcrSettings.EcrCashier.Pin, UpdateSourceTrigger=PropertyChanged}" Width="100"/>
+                                            <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding EcrOperatorPin, UpdateSourceTrigger=PropertyChanged}" Width="100"/>
                                             <TextBlock Grid.Row="6" Grid.Column="0" Text="ՀԴՄ հարկման բաժին"/>
-                                            <Grid Grid.Row="6" Grid.Column="1" HorizontalAlignment="Left">
+                                            <Grid Grid.Row="6" Grid.Column="1" IsEnabled="{Binding HasEcrOperator}" HorizontalAlignment="Left">
                                                 <ComboBox
                                                 ItemsSource="{Binding SelectedEcrSettings.TypeOfOperatorDeps}"
                                                 DisplayMemberPath="Description"
@@ -526,7 +571,7 @@
                                                 <Button Style="{StaticResource EcrLoadButtonStyle}" Command="{Binding Path=ExecuteEcrActionCommand}" CommandParameter="{x:Static helper:EcrExecuiteActions.GetDepsList}" Margin="0 0 24 0"/>
                                             </Grid>
                                             <TextBlock Grid.Row="7" Grid.Column="0" Text="Հարկման տեսակ"/>
-                                            <ComboBox Grid.Row="7" Grid.Column="1"
+                                            <ComboBox Grid.Row="7" Grid.Column="1" IsEnabled="{Binding HasEcrOperator}"
                                                 ItemsSource="{Binding SelectedEcrSettings.TypesOfTaxes}" 
                                                 DisplayMemberPath="Name" 
                                                 SelectedValuePath="Id" 
@@ -536,11 +581,11 @@
                                                 Style="{StaticResource EcrComboBoxStyle}"/>
 
                                             <TextBlock Grid.Row="8" Grid.Column="0" Text="Տպել կտրոնն արտաքին տպիչով"/>
-                                            <CheckBox Grid.Row="8" Grid.Column="1" IsChecked="{Binding SelectedEcrSettings.UseExternalPrinter}" HorizontalAlignment="Left" Margin="1" VerticalAlignment="Center"/>
+                                            <CheckBox Grid.Row="8" Grid.Column="1" IsEnabled="{Binding HasEcrOperator}" IsChecked="{Binding SelectedEcrSettings.UseExternalPrinter}" HorizontalAlignment="Left" Margin="1" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Row="9" Grid.Column="0" Text="Օգտագործել արտաքին POS տերմինալ"/>
-                                            <CheckBox Grid.Row="9" Grid.Column="1" IsChecked="{Binding SelectedEcrSettings.UseExtPos}" HorizontalAlignment="Left" Margin="1" VerticalAlignment="Center"/>
+                                            <CheckBox Grid.Row="9" Grid.Column="1" IsEnabled="{Binding HasEcrOperator}" IsChecked="{Binding SelectedEcrSettings.UseExtPos}" HorizontalAlignment="Left" Margin="1" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Row="10" Grid.Column="0" Text="Վճարային համակարգ"/>
-                                            <Grid Grid.Row="10" Grid.Column="1" HorizontalAlignment="Left">
+                                            <Grid Grid.Row="10" Grid.Column="1" IsEnabled="{Binding HasEcrOperator}" HorizontalAlignment="Left">
                                                 <ComboBox ItemsSource="{Binding SelectedEcrSettings.PaymentSystemOptions}"
                                                           SelectedItem="{Binding SelectedEcrSettings.SelectedPaymentSystemOption}"
                                                           DisplayMemberPath="DisplayName"
@@ -549,31 +594,17 @@
                                                 <Button Style="{StaticResource EcrLoadButtonStyle}" Command="{Binding Path=ExecuteEcrActionCommand}" CommandParameter="{x:Static helper:EcrExecuiteActions.GetPaymentSystems}" Margin="0 0 24 0"/>
                                             </Grid>
                                             <TextBlock Grid.Row="11" Grid.Column="0" Text="Առևտրի ծրագիր IP" HorizontalAlignment="Right"/>
-                                            <TextBox Grid.Row="11" Grid.Column="1" Text="{Binding SelectedEcrSettings.ApplicationIp}"/>
+                                            <TextBox Grid.Row="11" Grid.Column="1" IsEnabled="{Binding HasEcrOperator}" Text="{Binding SelectedEcrSettings.ApplicationIp}"/>
                                             <TextBlock Grid.Row="12" Grid.Column="0" Text="Ակտիվություն"/>
-                                            <CheckBox Grid.Row="12" Grid.Column="1" IsChecked="{Binding SelectedEcrSettings.IsActive}" HorizontalAlignment="Left" Margin="1" VerticalAlignment="Center"/>
+                                            <CheckBox Grid.Row="12" Grid.Column="1" IsEnabled="{Binding HasEcrOperator}" IsChecked="{Binding SelectedEcrSettings.IsActive}" HorizontalAlignment="Left" Margin="1" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Row="13" Grid.Column="0" Text="Հիմնական"/>
-                                            <CheckBox Grid.Row="13" Grid.Column="1" IsChecked="{Binding SelectedEcrSettings.IsDefault}" HorizontalAlignment="Left" Margin="1" VerticalAlignment="Center"/>
-                                            <StackPanel Grid.Row="14" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                                                <Button Content="Կապի ստուգում" Command="{Binding Path=ExecuteEcrActionCommand}" MinWidth="100" Width="NaN" CommandParameter="{x:Static helper:EcrExecuiteActions.CheckConnection}"/>
-                                                <Button Content="Ծառայության ստուգում" ToolTip="Ստուգել ECR ծառայությունը (service) և դրա կապը ՀԴՄ-ի հետ" ToolTipService.ShowOnDisabled="True" Command="{Binding Path=ExecuteEcrActionCommand}" MinWidth="100" Width="NaN" CommandParameter="{x:Static helper:EcrExecuiteActions.CheckEcrConnection}"/>
-                                                <Button Content="Օպերատորի ստուգում" Command="{Binding Path=ExecuteEcrActionCommand}" MinWidth="100" Width="NaN" CommandParameter="{x:Static helper:EcrExecuiteActions.OperatorLogin}"/>
-                                            </StackPanel>
+                                            <CheckBox Grid.Row="13" Grid.Column="1" IsEnabled="{Binding HasEcrOperator}" IsChecked="{Binding SelectedEcrSettings.IsDefault}" HorizontalAlignment="Left" Margin="1" VerticalAlignment="Center"/>
                                         </Grid>
+                                    </DockPanel>
                                 </GroupBox>
 
                                 <!--Settings common for all ECRs-->
                                 <StackPanel Width="428" Margin="3">
-                                    <StackPanel.Resources>
-                                        <Style x:Key="EcrReceiptButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-                                            <Setter Property="Width" Value="NaN"/>
-                                            <Setter Property="Height" Value="NaN"/>
-                                            <Setter Property="MinWidth" Value="90"/>
-                                            <Setter Property="MinHeight" Value="25"/>
-                                            <Setter Property="Margin" Value="3"/>
-                                            <Setter Property="Padding" Value="10 2"/>
-                                        </Style>
-                                    </StackPanel.Resources>
                                     <!--Receipt header (էջագլուխ), footer (էջատակ) and logo, common for all ECRs. Sent to the ECR selected in the list on save-->
                                     <!--One column as wide as the editor: the buttons stay next to what they act on.
                                         Buttons have no fixed width (Width="NaN" overrides any inherited width), so a longer text makes them wider.-->
@@ -583,13 +614,13 @@
                                             <controls:EcrReceiptEditor Lines="{Binding EcrReceiptHeaders}" Margin="3"/>
                                             <TextBlock Text="Էջատակ" FontWeight="Bold" Margin="3"/>
                                             <controls:EcrReceiptEditor Lines="{Binding EcrReceiptFooters}" Margin="3"/>
-                                            <Button Style="{StaticResource EcrReceiptButtonStyle}" HorizontalAlignment="Right" Content="Մաքրել էջագլուխն ու էջատակը" Command="{Binding ClearEcrHeaderFooterCommand}"/>
+                                            <Button Style="{StaticResource EcrButtonStyle}" HorizontalAlignment="Right" Content="Մաքրել էջագլուխն ու էջատակը" Command="{Binding ClearEcrHeaderFooterCommand}"/>
                                             <TextBlock Text="Լոգո (BMP, առավելագույնը 16 գույն)" FontWeight="Bold" Margin="3 10 3 3"/>
                                             <TextBox Text="{Binding EcrReceiptLogoPath}" FontSize="{Binding Path=(TextElement.FontSize), RelativeSource={RelativeSource AncestorType={x:Type StackPanel}}}" MinHeight="25" IsReadOnly="True" Margin="3" VerticalContentAlignment="Center"
                                                      ToolTip="{Binding EcrReceiptLogoPath}"/>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                <Button Style="{StaticResource EcrReceiptButtonStyle}" Content="Ընտրել" Command="{Binding BrowseEcrLogoCommand}"/>
-                                                <Button Style="{StaticResource EcrReceiptButtonStyle}" Content="Մաքրել" Command="{Binding ClearEcrLogoCommand}"/>
+                                                <Button Style="{StaticResource EcrButtonStyle}" Content="Ընտրել" Command="{Binding BrowseEcrLogoCommand}"/>
+                                                <Button Style="{StaticResource EcrButtonStyle}" Content="Մաքրել" Command="{Binding ClearEcrLogoCommand}"/>
                                             </StackPanel>
                                             <TextBlock Text="«Հիշել» սեղմելուց հետո ծրագիրը կհարցնի՝ ուղարկե՞լ տվյալները ցանկում ընտրված ՀԴՄ-ին: Դատարկ տվյալները չեն ուղարկվում. ՀԴՄ-ում մաքրելու համար ընտրեք այն և սեղմեք «Մաքրել»:" TextWrapping="Wrap" Foreground="Gray" Margin="3 8 3 3"/>
                                         </StackPanel>
@@ -603,8 +634,8 @@
                                             <TextBox Text="{Binding EcrLogDirectory}" MinHeight="25" FontSize="{Binding Path=(TextElement.FontSize), RelativeSource={RelativeSource AncestorType={x:Type StackPanel}}}" Margin="3" VerticalContentAlignment="Center"
                                                      ToolTip="Գրեք պանակի ամբողջական հասցեն կամ ընտրեք այն: Դատարկ թողնելու դեպքում կօգտագործվի լռելյայն պանակը:"/>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                <Button Style="{StaticResource EcrReceiptButtonStyle}" Content="Ընտրել" Command="{Binding BrowseEcrLogDirectoryCommand}"/>
-                                                <Button Style="{StaticResource EcrReceiptButtonStyle}" Content="Բացել" Command="{Binding OpenEcrLogDirectoryCommand}"/>
+                                                <Button Style="{StaticResource EcrButtonStyle}" Content="Ընտրել" Command="{Binding BrowseEcrLogDirectoryCommand}"/>
+                                                <Button Style="{StaticResource EcrButtonStyle}" Content="Բացել" Command="{Binding OpenEcrLogDirectoryCommand}"/>
                                             </StackPanel>
                                             <TextBlock Text="{Binding EcrLogDirectoryError}" TextWrapping="Wrap" Foreground="Red" Margin="3 0"/>
                                         </StackPanel>

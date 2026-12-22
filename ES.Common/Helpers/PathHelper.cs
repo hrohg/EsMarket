@@ -74,13 +74,5 @@ namespace ES.Common.Helpers
             }
         }
 
-        public static string GetMemberEcrServiceFilePath(long memberId)
-        {
-            memberId = 0;
-
-            var appDataPath = GetLocalAppDataPath();
-            return string.Format(@"{0}\{1}_{2}.{3}", appDataPath, Constants.MemberEcrServiceConfigPath, memberId, Constants.ConfigFileExtantion);
-
-        }
     }
 }

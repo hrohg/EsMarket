@@ -10,7 +10,6 @@ namespace ES.Common
         public const string DataServerSettingsDataPath = "Dss";
         public const string GeneralSettingsDataPath = "Gsd";
         public const string MemberSettingsDataPath = "Msd";
-        public const string MemberEcrServiceConfigPath = "EcrS";
 
         public const string ConfigFileExtantion = "conf";
         public const string DataFileExtantion = "dat";

@@ -127,8 +127,6 @@ namespace UserControls.ViewModels
         }
         #endregion Serial ports
 
-        public EcrServiceSettings EcrServiceSettings { get { return _settings.MemberSettings.EcrServiceSettings; } }
-
         public bool EnableAI
         {
             get
@@ -357,15 +355,148 @@ namespace UserControls.ViewModels
             }
         }
 
+        private EcrConfig _selectedEcr;
+        private bool _isEcrEditing;
+        private bool _isEcrListRefreshing;
+        private byte[] _ecrDataBeforeEditing;
+
+        /// <summary>The ECR selected in the list; null: nothing is selected or a new one is being created</summary>
+        [XmlIgnore]
+        public EcrConfig SelectedEcr
+        {
+            get { return _selectedEcr; }
+            set
+            {
+                if (_isEcrListRefreshing || value == _selectedEcr) return;
+                CompleteEcrEditing();
+                ShowEcr(value);
+            }
+        }
+
+        /// <summary>
+        /// The form works with a copy of the ECR (or with a new one) and is enabled. The changes get into the list with
+        /// the button of the form.
+        /// </summary>
+        [XmlIgnore]
+        public bool IsEcrEditing
+        {
+            get { return _isEcrEditing; }
+            private set { _isEcrEditing = value; RaisePropertyChanged("IsEcrEditing"); }
+        }
+
+        public string ApplyEcrButtonContent { get { return SelectedEcr != null ? "Խմբագրել" : "Ստեղծել"; } }
+
+        private bool HasEcrChanges { get { return IsEcrEditing && !SelectedEcrSettings.GetData().SequenceEqual(_ecrDataBeforeEditing); } }
+        private bool CanApplyEcr { get { return IsEcrEditing && HasAddress(SelectedEcrSettings); } }
+
+        /// <summary>Shows the ECR of the list in the form, read only</summary>
+        private void ShowEcr(EcrConfig ecr)
+        {
+            IsEcrEditing = false;
+            _selectedEcr = ecr;
+            RaisePropertyChanged("SelectedEcr");
+            RaisePropertyChanged("ApplyEcrButtonContent");
+            SelectedEcrSettings = ecr ?? new EcrConfig();
+        }
+
+        private void StartEcrEditing(EcrConfig copy)
+        {
+            // The getter creates the cashier when there is none: that is not a change made by the user
+            var cashier = copy.EcrCashier;
+            _ecrDataBeforeEditing = copy.GetData();
+            SelectedEcrSettings = copy;
+            IsEcrEditing = true;
+        }
+
+        /// <summary>Continues the editing after the settings were reloaded</summary>
+        /// <param name="edited"></param>
+        /// <param name="index">Index in the list; -1: a new ECR</param>
+        private void ResumeEcrEditing(EcrConfig edited, int index)
+        {
+            var ecrs = Settings.MemberSettings.EcrConfigs;
+            var dataBeforeEditing = _ecrDataBeforeEditing;
+            ShowEcr(index >= 0 && index < ecrs.Count ? ecrs[index] : null);
+            StartEcrEditing(edited);
+            _ecrDataBeforeEditing = dataBeforeEditing;
+            MessageManager.OnMessage("Խմբագրվող ՀԴՄ-ի տվյալները չեն պահվել, քանի որ սերվերի IP-ն կամ Port-ը լրացված չէ:", MessageTypeEnum.Warning);
+        }
+
+        /// <summary>Puts the edited data into the list</summary>
+        private void ApplyEcr()
+        {
+            var edited = SelectedEcrSettings;
+            if (edited.IsDefault)
+                foreach (var ecr in Settings.MemberSettings.EcrConfigs.Where(s => s != SelectedEcr)) ecr.IsDefault = false;
+            if (SelectedEcr != null)
+            {
+                SelectedEcr.CopyFrom(edited);
+                ShowEcr(SelectedEcr);
+                return;
+            }
+            Settings.MemberSettings.EcrConfigs.Add(edited);
+            RefreshEcrList();
+            ShowEcr(edited);
+        }
+
+        /// <summary>Before the form shows another ECR: asks what to do with changes that are not in the list yet</summary>
+        private void CompleteEcrEditing()
+        {
+            if (!HasEcrChanges) return;
+            if (!CanApplyEcr)
+            {
+                MessageManager.OnMessage("ՀԴՄ կարգաբերումների փոփոխությունները չեղարկվել են, քանի որ սերվերի IP-ն կամ Port-ը լրացված չէ:", MessageTypeEnum.Warning);
+                return;
+            }
+            if (MessageBox.Show(string.Format("ՀԴՄ ({0}) կարգաբերումները փոփոխվել են: Պահպանե՞լ փոփոխությունները:", SelectedEcrSettings.Ip), "ՀԴՄ կարգաբերումներ",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) ApplyEcr();
+        }
+
+        private void RefreshEcrList()
+        {
+            // The list control drops its selection when it gets a new list
+            _isEcrListRefreshing = true;
+            try { RaisePropertyChanged("EcrSettings"); }
+            finally { _isEcrListRefreshing = false; }
+        }
+
+        /// <summary>Port of the ECR in the form; an emptied text box clears it (an int property would keep the old value)</summary>
+        [XmlIgnore]
+        public int? EcrPort
+        {
+            get { return SelectedEcrSettings.Port > 0 ? SelectedEcrSettings.Port : (int?)null; }
+            set { SelectedEcrSettings.Port = value ?? 0; RaisePropertyChanged("EcrPort"); }
+        }
+
+        /// <summary>Operator number of the ECR in the form; 0 (not set) is shown as an empty text box</summary>
+        [XmlIgnore]
+        public int? EcrOperator
+        {
+            get { return SelectedEcrSettings.EcrCashier.Cashier > 0 ? SelectedEcrSettings.EcrCashier.Cashier : (int?)null; }
+            set { SelectedEcrSettings.EcrCashier.Cashier = value ?? 0; RaisePropertyChanged("EcrOperator"); RaisePropertyChanged("HasEcrOperator"); }
+        }
+
+        [XmlIgnore]
+        public string EcrOperatorPin
+        {
+            get { return SelectedEcrSettings.EcrCashier.Pin; }
+            set { SelectedEcrSettings.EcrCashier.Pin = value; RaisePropertyChanged("EcrOperatorPin"); RaisePropertyChanged("HasEcrOperator"); }
+        }
+
+        /// <summary>The operator and the PIN are filled in: the fields that depend on them can be edited</summary>
+        public bool HasEcrOperator { get { return HasOperator(SelectedEcrSettings); } }
+
+        /// <summary>The ECR shown in the form: of the list, or its copy while editing</summary>
         public EcrConfig SelectedEcrSettings
         {
             get { return _selectedEcrSettings ?? (_selectedEcrSettings = new EcrConfig()); }
             set
             {
                 _selectedEcrSettings = value; RaisePropertyChanged("SelectedEcrSettings");
+                RaisePropertyChanged("EcrPort");
+                RaisePropertyChanged("EcrOperator");
+                RaisePropertyChanged("EcrOperatorPin");
+                RaisePropertyChanged("HasEcrOperator");
                 RaisePropertyChanged("OnExecuteEcrAction");
-                RaisePropertyChanged("ManageEcrSettingsCommand");
-                RaisePropertyChanged("NewEcrSettingsCommand");
                 RaisePropertyChanged("ManageButtonContent");
             }
         }
@@ -626,6 +757,19 @@ namespace UserControls.ViewModels
 
             RaisePropertyChanged(()=> BackupCommand);
 
+            // Unfinished ECR data (no IP or port) does not hold up the other settings: it is not saved and stays open in the form
+            EcrConfig unfinishedEcr = null;
+            var unfinishedEcrIndex = -1;
+            if (HasEcrChanges)
+            {
+                if (CanApplyEcr) ApplyEcr();
+                else
+                {
+                    unfinishedEcr = SelectedEcrSettings;
+                    unfinishedEcrIndex = Settings.MemberSettings.EcrConfigs.IndexOf(SelectedEcr);
+                }
+            }
+
             // Saving reloads the settings and resets the selection
             var selectedEcr = SelectedSavedEcr;
             if (Settings.Save())
@@ -633,11 +777,12 @@ namespace UserControls.ViewModels
                 Settings.LoadMemberSettings();
                 ApplicationManager.Settings.Reload();
                 EcrManager.ApplyLogSettings(_settings.MemberSettings.IsEcrLogEnabled, _settings.MemberSettings.EcrLogDirectory);
-                RaisePropertyChanged("EcrSettings");
+                RefreshEcrList();
                 RaisePropertyChanged("EcrReceiptHeaders");
                 RaisePropertyChanged("EcrReceiptFooters");
                 RaisePropertyChanged("EcrReceiptLogoPath");
-                SelectedEcrSettings = new EcrConfig();
+                ShowEcr(null);
+                if (unfinishedEcr != null) ResumeEcrEditing(unfinishedEcr, unfinishedEcrIndex);
                 MessageManager.OnMessage("Կարգավորումների գրանցումն իրականացել է հաջողությամբ:");
                 if (selectedEcr != null) SendReceiptLayout(selectedEcr);
             }
@@ -653,21 +798,22 @@ namespace UserControls.ViewModels
         public ICommand ExecuteEcrActionCommand { get { return new RelayCommand<EcrExecuiteActions>(OnExecuteEcrAction, CanExecuteEcrAction); } }
         private bool CanExecuteEcrAction(EcrExecuiteActions actionMode)
         {
+            // Without the address no action is possible
+            if (!HasAddress(SelectedEcrSettings)) return false;
             switch (actionMode)
             {
                 case EcrExecuiteActions.CheckConnection:
                     return EcrSettings != null && !string.IsNullOrEmpty(SelectedEcrSettings.Ip) && SelectedEcrSettings.Port > 0;
                 case EcrExecuiteActions.OperatorLogin:
-                    return EcrSettings != null && !string.IsNullOrEmpty(SelectedEcrSettings.Ip) && SelectedEcrSettings.Port > 0 && SelectedEcrSettings.EcrCashier != null && !string.IsNullOrEmpty(SelectedEcrSettings.EcrCashier.Pin);
-                    break;
+                    return HasEcrLoginData;
                 case EcrExecuiteActions.GetOperatorsList:
+                    // The list of operators needs only the ECR password (manual 4.5.1)
+                    return !string.IsNullOrEmpty(SelectedEcrSettings.Password);
                 case EcrExecuiteActions.GetDepsList:
                 case EcrExecuiteActions.GetPaymentSystems:
                     return HasEcrLoginData;
                 case EcrExecuiteActions.GetOperatorsAndDepList:
                     return EcrSettings != null && !string.IsNullOrEmpty(SelectedEcrSettings.Ip) && SelectedEcrSettings.Port > 0;
-                case EcrExecuiteActions.CheckEcrConnection:
-                    return SelectedEcrSettings.IsActive && SelectedEcrSettings.EcrServiceSettings.IsActive && !string.IsNullOrEmpty(SelectedEcrSettings.EcrServiceSettings.Ip) && SelectedEcrSettings.EcrServiceSettings.Port > 0;
                 case EcrExecuiteActions.Zero:
                     break;
                 case EcrExecuiteActions.LogoutOperator:
@@ -702,12 +848,27 @@ namespace UserControls.ViewModels
             return false;
         }
 
+        private static bool HasAddress(EcrConfig ecr)
+        {
+            return !string.IsNullOrWhiteSpace(ecr.Ip) && ecr.Port > 0;
+        }
+
+        private static bool HasOperator(EcrConfig ecr)
+        {
+            return ecr.EcrCashier.Cashier > 0 && !string.IsNullOrEmpty(ecr.EcrCashier.Pin);
+        }
+
+        /// <summary>Everything needed for the operator login on the ECR</summary>
+        private static bool HasLoginData(EcrConfig ecr)
+        {
+            return HasAddress(ecr) && !string.IsNullOrEmpty(ecr.Password) && HasOperator(ecr);
+        }
+
         private bool HasEcrLoginData
         {
             get
             {
-                return EcrSettings != null && !string.IsNullOrEmpty(SelectedEcrSettings.Ip) && SelectedEcrSettings.Port > 0 &&
-                       SelectedEcrSettings.EcrCashier != null && !string.IsNullOrEmpty(SelectedEcrSettings.EcrCashier.Pin);
+                return EcrSettings != null && HasLoginData(SelectedEcrSettings);
             }
         }
 
@@ -767,9 +928,6 @@ namespace UserControls.ViewModels
             UsersAndDepartments operatorDeps;
             switch (actionMode)
             {
-                case EcrExecuiteActions.CheckEcrConnection:
-                    message = ecrserver.TryEcrConnection() ? new MessageModel("ՀԴՄ ծառայության ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ ծառայության ստուգումը ձախողվել է:", MessageTypeEnum.Warning);
-                    break;
                 case EcrExecuiteActions.CheckConnection:
                     message = ecrserver.TryConnection() ? new MessageModel("Կապի ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ կապի ստուգումը ձախողվել է:", MessageTypeEnum.Warning);
                     break;
@@ -872,7 +1030,7 @@ namespace UserControls.ViewModels
         }
 
         /// <summary>The ECR selected in the list, if it can be used; otherwise null</summary>
-        private EcrConfig SelectedSavedEcr { get { return EcrSettings.Any(s => s == SelectedEcrSettings) && HasEcrLoginData ? SelectedEcrSettings : null; } }
+        private EcrConfig SelectedSavedEcr { get { return SelectedEcr != null && HasLoginData(SelectedEcr) ? SelectedEcr : null; } }
 
         /// <summary>
         /// After saving asks whether to send the common receipt header/footer, then the logo, to the ECR (two questions, so that
@@ -1017,74 +1175,45 @@ namespace UserControls.ViewModels
             Application.Current.Dispatcher.Invoke(new Action(() => MessageManager.OnMessage(text, MessageTypeEnum.Warning)));
         }
 
-        private ICommand _manageEcrSettingsCommand;
-
-        public ICommand ManageEcrSettingsCommand
+        private ICommand _newEcrCommand;
+        public ICommand NewEcrCommand { get { return _newEcrCommand ?? (_newEcrCommand = new RelayCommand(OnNewEcr)); } }
+        private void OnNewEcr(object o)
         {
-            get { return _manageEcrSettingsCommand ?? (_manageEcrSettingsCommand = new RelayCommand<EcrExecuiteActions>(OnManageEcrSettings, CanManageEcrSettings)); }
+            CompleteEcrEditing();
+            ShowEcr(null);
+            StartEcrEditing(new EcrConfig());
         }
 
-        private bool CanManageEcrSettings(EcrExecuiteActions obj)
+        private ICommand _editEcrCommand;
+        public ICommand EditEcrCommand { get { return _editEcrCommand ?? (_editEcrCommand = new RelayCommand(OnEditEcr, o => SelectedEcr != null && !IsEcrEditing)); } }
+        private void OnEditEcr(object o)
         {
-            return EcrSettings.Any(s => s == SelectedEcrSettings) || !string.IsNullOrEmpty(SelectedEcrSettings.Ip);
+            StartEcrEditing(SelectedEcr.Clone());
         }
 
-        private void OnManageEcrSettings(EcrExecuiteActions obj)
+        private ICommand _removeEcrCommand;
+        public ICommand RemoveEcrCommand { get { return _removeEcrCommand ?? (_removeEcrCommand = new RelayCommand(OnRemoveEcr, o => SelectedEcr != null)); } }
+        private void OnRemoveEcr(object o)
         {
-            if (EcrSettings.Any(s => s == SelectedEcrSettings))
-            {
-                Settings.MemberSettings.EcrConfigs.Remove(SelectedEcrSettings);
-            }
-            else
-            {
-                if (SelectedEcrSettings.IsDefault)
-                    foreach (var ecrSetting in EcrSettings)
-                    {
-                        ecrSetting.IsDefault = false;
-                    }
-                Settings.MemberSettings.EcrConfigs.Add(SelectedEcrSettings);
-            }
-            RaisePropertyChanged("EcrSettings");
-            OnNewEcrSettings(obj);
+            if (MessageBox.Show(string.Format("Հեռացնե՞լ ՀԴՄ-ն ({0}) ցուցակից:", SelectedEcr.Ip), "ՀԴՄ հեռացում",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            Settings.MemberSettings.EcrConfigs.Remove(SelectedEcr);
+            RefreshEcrList();
+            ShowEcr(null);
         }
 
-        private ICommand _newEcrSettingsCommand;
-
-        public ICommand NewEcrSettingsCommand
+        private ICommand _applyEcrCommand;
+        public ICommand ApplyEcrCommand { get { return _applyEcrCommand ?? (_applyEcrCommand = new RelayCommand(OnApplyEcr, o => CanApplyEcr)); } }
+        private void OnApplyEcr(object o)
         {
-            get { return _newEcrSettingsCommand ?? (_newEcrSettingsCommand = new RelayCommand<EcrExecuiteActions>(OnNewEcrSettings, CanNewEcrSettings)); }
+            ApplyEcr();
+            MessageManager.OnMessage(string.Format("ՀԴՄ ({0}) կարգաբերումները թարմացվել են: Պահպանելու համար սեղմեք «Հիշել»:", SelectedEcr.Ip));
         }
 
-        private bool CanNewEcrSettings(EcrExecuiteActions obj)
-        {
-            return EcrSettings.Any(s => s == SelectedEcrSettings);
-        }
+        private ICommand _cancelEcrEditingCommand;
+        public ICommand CancelEcrEditingCommand { get { return _cancelEcrEditingCommand ?? (_cancelEcrEditingCommand = new RelayCommand(o => ShowEcr(SelectedEcr), o => IsEcrEditing)); } }
 
-        private void OnNewEcrSettings(EcrExecuiteActions obj)
-        {
-            SelectedEcrSettings = new EcrConfig();
-            RaisePropertyChanged("SelectedEcrSettings");
-        }
-
-        private ICommand _saveEcrServiceSettingsCommand;
         private BranchModel _selectedBranch;
-
-        public ICommand SaveEcrServiceSettingsCommand
-        {
-            get { return _saveEcrServiceSettingsCommand ?? (_saveEcrServiceSettingsCommand = new RelayCommand<EcrExecuiteActions>(OnSaveEcrSettings, CanSaveEcrSettings)); }
-        }
-
-        private bool CanSaveEcrSettings(EcrExecuiteActions obj)
-        {
-            return EcrSettings.Any(s => s == SelectedEcrSettings) && EcrServiceSettings.IsActive;
-        }
-
-        private void OnSaveEcrSettings(EcrExecuiteActions obj)
-        {
-            var ecrSettings = SelectedEcrSettings;
-            ecrSettings.EcrServiceSettings = EcrServiceSettings;
-            MemberSettings.SaveEcrService(SelectedEcrSettings, ApplicationManager.Member.Id);
-        }
         #endregion Ecr commands
 
         #region Branch commands
