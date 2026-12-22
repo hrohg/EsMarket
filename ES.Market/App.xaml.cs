@@ -220,7 +220,7 @@ namespace ES.Market
                     }
                     else
                     {
-                        members = UserControls.Helpers.SelectItemsManager.SelectEsMembers(members, false);
+                        members = UserControls.Helpers.SelectItemsManager.SelectEsMembers(members, false, owner: _loginWindow);
                         if (members.Any())
                         {
                             ApplicationManager.Instance.SetEsMember = members.Single();

@@ -22,14 +22,15 @@ namespace UserControls.Helpers
 {
     public class SelectItemsManager
     {
-        public static List<DataServer> SelectServers(List<DataServer> servers = null)
+        // The window opens on the monitor of the owner; without an owner, on the one the mouse is on.
+        public static List<DataServer> SelectServers(List<DataServer> servers = null, Window owner = null)
         {
             if (servers == null)
             {
                 servers = DataServerSettings.GetDataServers();
             }
             if (servers.Count < 2) { return servers; }
-            var selectItem = new SelectItems(servers.Select(s => new ItemsToSelect { DisplayName = string.Format("{0} ({1})", s.Description, s.Name), SelectedValue = s.Description }).ToList(), false, "Ընտրել սերվեր");
+            var selectItem = new SelectItems(servers.Select(s => new ItemsToSelect { DisplayName = string.Format("{0} ({1})", s.Description, s.Name), SelectedValue = s.Description }).ToList(), false, "Ընտրել սերվեր") { Owner = owner };
             if (selectItem.ShowDialog() != true || selectItem.SelectedItems == null) { return null; }
             return servers.Where(s => selectItem.SelectedItems.Select(t => t.SelectedValue).Contains(s.Description)).ToList();
         }
@@ -81,11 +82,11 @@ namespace UserControls.Helpers
             if (selectItem.ShowDialog() != true || selectItem.SelectedItems == null) { return new List<StockModel>(); }
             return stocks.Where(s => selectItem.SelectedItems.Select(t => (short)t.SelectedValue).Contains(s.Id)).ToList();
         }
-        public static List<EsMemberModel> SelectEsMembers(List<EsMemberModel> members, bool allowMultipleChoise, string title = "Ընտրել համակարգ")
+        public static List<EsMemberModel> SelectEsMembers(List<EsMemberModel> members, bool allowMultipleChoise, string title = "Ընտրել համակարգ", Window owner = null)
         {
             if (members == null || members.Count == 0) return new List<EsMemberModel>();
             if (members.Count == 1) return members;
-            var ui = new SelectItems(members.Select(s => new ItemsToSelect { DisplayName = s.Name, SelectedValue = s.Id }).ToList(), allowMultipleChoise, title);
+            var ui = new SelectItems(members.Select(s => new ItemsToSelect { DisplayName = s.Name, SelectedValue = s.Id }).ToList(), allowMultipleChoise, title) { Owner = owner };
             if (ui.ShowDialog() == true && ui.SelectedItems != null)
             {
                 return members.Where(s => ui.SelectedItems.Select(t => t.SelectedValue).Contains(s.Id)).ToList();

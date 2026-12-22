@@ -176,7 +176,9 @@ namespace ES.Login
             if (logiHandler != null) logiHandler();
             LoginMessage = string.Empty;
 
-            var servers = UserControls.Helpers.SelectItemsManager.SelectServers(_servers);
+            // The login window is hidden by now, but still tells on which monitor to open
+            var loginWindow = Application.Current.Windows.OfType<LoginWindow>().FirstOrDefault();
+            var servers = UserControls.Helpers.SelectItemsManager.SelectServers(_servers, loginWindow);
             if (servers == null) return;
             DataServer dataServer = servers.FirstOrDefault();
             if (dataServer == null) return;
