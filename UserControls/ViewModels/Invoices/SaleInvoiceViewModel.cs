@@ -30,6 +30,7 @@ namespace UserControls.ViewModels.Invoices
     {
         #region Internal properties
         private bool _useExtPos;
+        private bool _useDefaultPaymentSystem = true;
         private bool _useDiscountBond;
         #endregion
 
@@ -55,6 +56,7 @@ namespace UserControls.ViewModels.Invoices
                 RaisePropertyChanged(() => IsEcrActivated);
                 RaisePropertyChanged(() => EcrButtonTooltip);
                 RaisePropertyChanged(() => AllowCashReceivable);
+                RaisePropertyChanged("CanUseDefaultPaymentSystem");
                 ApplicationManager.Settings.IsEcrActivated = value;
             }
         }
@@ -99,6 +101,7 @@ namespace UserControls.ViewModels.Invoices
                 _useExtPos = value;
                 RaisePropertyChanged("UseExtPos");
                 RaisePropertyChanged("PosButtonTooltip");
+                RaisePropertyChanged("CanUseDefaultPaymentSystem");
             }
         }
         public string PosButtonTooltip
@@ -108,6 +111,78 @@ namespace UserControls.ViewModels.Invoices
                 return UseExtPos ? "Օգտագործել արտաքին POS տերմինալ" : "Օգտագործել ՀԴՄ ներքին POS տերմինալ";
             }
         }
+        #region Default payment system
+        private EcrConfig DefaultEcrConfig { get { return ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig; } }
+        public string DefaultPaymentSystemName { get { return DefaultEcrConfig.DefaultPaymentSystem != null ? DefaultEcrConfig.DefaultPaymentSystemName ?? DefaultEcrConfig.DefaultPaymentSystem.ToString() : null; } }
+        public bool HasDefaultPaymentSystem { get { return DefaultEcrConfig.DefaultPaymentSystem != null; } }
+        public bool CanUseDefaultPaymentSystem { get { return IsEcrActivated && !UseExtPos && HasDefaultPaymentSystem; } }
+        /// <summary>
+        /// Use the default payment system from the ECR settings for this sale. Off: the payment system is asked (DLL selection).
+        /// </summary>
+        public bool UseDefaultPaymentSystem
+        {
+            get { return _useDefaultPaymentSystem; }
+            set
+            {
+                _useDefaultPaymentSystem = value;
+                RaisePropertyChanged("UseDefaultPaymentSystem");
+                RaisePropertyChanged("PaymentSystemButtonTooltip");
+            }
+        }
+        public string PaymentSystemButtonTooltip
+        {
+            get
+            {
+                return UseDefaultPaymentSystem
+                    ? string.Format("Քարտային վճարումը՝ «{0}» վճարային համակարգով: Սեղմեք՝ ամեն անգամ հարցնելու համար:", DefaultPaymentSystemName)
+                    : "Վճարային համակարգը կհարցվի: Սեղմեք՝ լռելյայն համակարգն օգտագործելու համար:";
+            }
+        }
+        /// <summary>
+        /// PaymentSystem for EcrPaid: null when an external POS is used or the default is off (the DLL then asks)
+        /// </summary>
+        private int? GetEcrPaymentSystem()
+        {
+            return !UseExtPos && UseDefaultPaymentSystem ? DefaultEcrConfig.DefaultPaymentSystem : null;
+        }
+
+        /// <summary>
+        /// ՀԴՄ վճարման տվյալներ, ընդհանուր և՛ հաստատման, և՛ «Տպել ՀԴՄ կտրոն»-ի համար:
+        /// Պարտքը (AccountsReceivable) ուղարկվում է որպես կանխավճարի օգտագործում (prePaymentAmount),
+        /// քանի որ ՀԴՄ-ն պահանջում է, որ գումարների հանրագումարը փոքր չլինի կտրոնի գումարից (սխալ 152):
+        /// Որպես կանխավճար թողնված մանրը (Prepayment) հանվում է. այն տպվում է առանձին կանխավճարի կտրոնով (PrintEcrPrepayment):
+        /// </summary>
+        private EcrPaid BuildEcrPaid()
+        {
+            var prePayment = (InvoicePaid.ReceivedPrepayment ?? 0) + (InvoicePaid.AccountsReceivable ?? 0);
+            return new EcrPaid
+            {
+                PaidAmount = (double?)(InvoicePaid.Paid - PrepaymentByCash),
+                PaidAmountCard = (double?)(InvoicePaid.ByCheck - PrepaymentByCard),
+                PartialAmount = (double?)InvoicePaid.Compensation,
+                PrePaymentAmount = prePayment > 0 ? (double?)prePayment : null,
+                UseExtPos = UseExtPos,
+                PaymentSystem = GetEcrPaymentSystem()
+            };
+        }
+
+        /// <summary>Part of the prepayment left by the customer that is taken from the cash (the rest is from the card)</summary>
+        private decimal PrepaymentByCash { get { return Math.Min(InvoicePaid.Prepayment ?? 0, InvoicePaid.Paid ?? 0); } }
+        private decimal PrepaymentByCard { get { return (InvoicePaid.Prepayment ?? 0) - PrepaymentByCash; } }
+
+        /// <summary>Checks the prepayment left by the customer before anything is printed</summary>
+        private bool CanRegisterEcrPrepayment()
+        {
+            return EcrManager.CanRegisterPrepayment(PrepaymentByCash, Partner.TIN);
+        }
+
+        /// <summary>Prints the prepayment receipt for the change left as prepayment, if any</summary>
+        private void PrintEcrPrepayment()
+        {
+            EcrManager.PrintPrepayment(PrepaymentByCash, PrepaymentByCard, Partner.TIN, UseExtPos, GetEcrPaymentSystem());
+        }
+        #endregion Default payment system
+
         public bool UseDiscountBond
         {
             get { return _useDiscountBond && HasDiscountBond; }
@@ -258,10 +333,10 @@ namespace UserControls.ViewModels.Invoices
                     return price;
             }
         }
+        
         protected override void OnInvoiceItemChanged(InvoiceItemsModel invoiceItem)
         {
-            base.OnInvoiceItemChanged(invoiceItem);
-
+            base.OnInvoiceItemChanged(invoiceItem);            
             //SetDiscountBond();
         }
         protected override bool SetQuantity(bool addSingle)
@@ -332,6 +407,7 @@ namespace UserControls.ViewModels.Invoices
 
         private void OnPrintEcrTicket(object o)
         {
+            if (!CanRegisterEcrPrepayment()) return;
             var ecrManager = EcrManager.EcrServer;
 
             var products = InvoiceItems.Select(ii => (IEcrProduct)new EcrProduct(ii.Code, ii.Description, ii.Mu)
@@ -343,7 +419,7 @@ namespace UserControls.ViewModels.Invoices
                 dep =
                 ii.Product.TypeOfTaxes != default(TypeOfTaxes) && ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfigs.Any(s => s.IsActive && s.TypeOfTaxesId == (int)ii.Product.TypeOfTaxes) ?
                                                                         ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfigs.First(s => s.IsActive && s.TypeOfTaxesId == (int)ii.Product.TypeOfTaxes).SelectedDepartmentId :
-                                                                        ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig.CashierDepartment.Id,                                                                        
+                                                                        ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig.CashierDepartment.Id,
                 adgCode = ii.Product.HcdCs
             }).ToList();
 
@@ -353,17 +429,11 @@ namespace UserControls.ViewModels.Invoices
             //    ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfigs.Where(s => s.IsActive).Select(s => s.TypeOfTaxesId).ToList().Aggregate<int, string>("", (text, next) => text += next + " "))
             //    );
             //return;
-            var invoicePaid = new EcrPaid
-            {
-                PaidAmount = (double?)InvoicePaid.Paid,
-                PaidAmountCard = (double?)InvoicePaid.ByCheck,
-                PartialAmount = (double?)InvoicePaid.Compensation,
-                PrePaymentAmount = (double?)(InvoicePaid.ReceivedPrepayment),
-                UseExtPos = UseExtPos
-            };
+            var invoicePaid = BuildEcrPaid();
             var responceReceiptViewModel = ecrManager.PrintReceiptTicket(products, invoicePaid, new EcrTickedAdditionalData { PartnerTin = Partner.TIN, EMarks = GetEmarks() });
             var message = responceReceiptViewModel != null ? new MessageModel("ՀԴՄ կտրոնի տպումն իրականացել է հաջողությամբ:" + responceReceiptViewModel.Fiscal, MessageTypeEnum.Success) : new MessageModel("ՀԴՄ կտրոնի տպումը ձախողվել է:" + string.Format(" {0} ({1})", ecrManager.Result.Description, ecrManager.Result.Code), MessageTypeEnum.Warning);
             MessageManager.OnMessage(message);
+            if (responceReceiptViewModel != null) PrintEcrPrepayment();
         }
 
         //private void CheckForPrize(InvoiceModel invoice)
@@ -419,16 +489,17 @@ namespace UserControls.ViewModels.Invoices
 
         protected override void OnApproveAsync(bool closeOnExit)
         {
-            base.OnApproveAsync(closeOnExit);
+            if (!CanApprove(null))
+            {
+                IsLoading = false;
+                MessageManager.OnMessage("Գործողության ձախողում:", MessageTypeEnum.Warning);
+                return;
+            }
+
             try
             {
-                if (!CanApprove(null))
-                {
-                    IsLoading = false;
-                    MessageManager.OnMessage("Գործողության ձախողում:", MessageTypeEnum.Warning);
-                    return;
-                }
-
+                base.OnApproveAsync(closeOnExit);
+             
                 if (IsModified && !Save())
                 {
                     IsLoading = false;
@@ -439,6 +510,11 @@ namespace UserControls.ViewModels.Invoices
                 ResponseReceiptModel responceReceiptModel = null;
                 if (IsEcrActivated)
                 {
+                    if (!CanRegisterEcrPrepayment())
+                    {
+                        IsLoading = false;
+                        return;
+                    }
                     responceReceiptModel = RegisterEcrTicket();
                     if (responceReceiptModel == null)
                     {
@@ -448,6 +524,7 @@ namespace UserControls.ViewModels.Invoices
                     }
                 }
 
+                // InvoicePaid and Partner can be reloaded with the approved invoice, so the prepayment is printed right after the DB commit
                 var invoice = InvoicesManager.ApproveSaleInvoice(Invoice, InvoiceItems.ToList(), FromStocks.Select(s => s.Id).ToList(), InvoicePaid);
                 if (invoice == null)
                 {
@@ -458,6 +535,8 @@ namespace UserControls.ViewModels.Invoices
                 }
                 else
                 {
+                    // TODO: Transaction issue (DB <-> ECR), see AccountingActionManager.RepaymentOfReceivable.
+                    if (responceReceiptModel != null) PrintEcrPrepayment();
                     invoice.Amount = Invoice.Amount;
                     Invoice = invoice;
                 }
@@ -496,6 +575,7 @@ namespace UserControls.ViewModels.Invoices
 
         private ResponseReceiptModel RegisterEcrTicket()
         {
+
             ResponseReceiptModel responceReceiptModel = null;
             try
             {
@@ -517,14 +597,7 @@ namespace UserControls.ViewModels.Invoices
                                                                         ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig.CashierDepartment.Id,
                         adgCode = ii.Product.HcdCs
                     }).ToList();
-                    var paid = new EcrPaid
-                    {
-                        PaidAmount = (double?)(InvoicePaid.Paid),
-                        PaidAmountCard = (double?)InvoicePaid.ByCheck,
-                        PartialAmount = (double?)InvoicePaid.Compensation,
-                        PrePaymentAmount = (double?)(InvoicePaid.ReceivedPrepayment) + (double?)(InvoicePaid.AccountsReceivable),
-                        UseExtPos = UseExtPos
-                    };
+                    var paid = BuildEcrPaid();
                     //paid.PaidAmount = (double)items.Sum(s => s.DiscountType == null ? 
                     //    s.Price * s.Qty : s.DiscountType == 1 ? 
                     //    s.Price * s.Qty * (1 - (s.Discount ?? 0)) / 100: 
@@ -548,7 +621,7 @@ namespace UserControls.ViewModels.Invoices
             }
             catch (Exception ex)
             {
-                DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Normal, new Action(() => MessageManager.OnMessage(ex.Message, MessageTypeEnum.Error)));
+                DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Normal, new Action(() => MessageManager.OnMessage(ex.ToString(), MessageTypeEnum.Error)));
                 // aborting
                 return null;
             }

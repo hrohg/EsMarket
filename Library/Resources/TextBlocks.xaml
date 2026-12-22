@@ -4,7 +4,7 @@
         <Setter Property="Foreground" Value="#081828"/>
        <Setter Property="Margin" Value="3 1"/>
        <Setter Property="VerticalAlignment" Value="Center"/>
-       <Setter Property="FontSize" Value="10"/>
+       <Setter Property="FontSize" Value="{DynamicResource TextBlockFontSize}"/>
    </Style>
     
 </ResourceDictionary>

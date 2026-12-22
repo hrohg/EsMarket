@@ -61,7 +61,7 @@
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
                             <Setter Property="Padding" Value="4,2"/>
                             <Setter Property="Margin" Value="0"/>
-                            <Setter Property="Background" Value="White"/>
+                            <Setter Property="Background" Value="White"/>                            
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="TreeViewItem">
@@ -149,12 +149,11 @@
 
                     <i:Interaction.Behaviors>
                         <behaviors1:BindableSelectedItemBehavior SelectedItem="{Binding SelectedItem, Mode=TwoWay}" />
+                        <behaviors:MouseDoubleClickBehavior Command="{Binding SelectItemCommand}" />
                     </i:Interaction.Behaviors>
 
                     <TreeView.InputBindings>
-                        <KeyBinding Key="Enter"
-                    Command="{Binding SelectItemCommand}"
-                    CommandParameter="{Binding ElementName=TreeView, Path=SelectedItem}"/>
+                        <KeyBinding Key="Enter" Command="{Binding SelectItemCommand}" CommandParameter="{Binding ElementName=TreeView, Path=SelectedItem}"/>
                     </TreeView.InputBindings>
 
                     <TreeView.ItemTemplate>

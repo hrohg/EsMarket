@@ -1,4 +1,5 @@
 ﻿using ES.Business.Managers;
+using ES.Common.Helpers;
 using ES.Common.ViewModels.Base;
 using ES.Data.Models;
 
@@ -66,6 +67,7 @@ namespace ES.Business.Helpers
             IsEcrActivated = SettingsContainer.MemberSettings.IsEcrActivated;
             IsPrintSaleTicket = SettingsContainer.MemberSettings.IsPrintSaleTicket;
             IsOfflineMode = SettingsContainer.MemberSettings.IsOfflineMode;
+            FontSizeManager.Apply(SettingsContainer.MemberSettings.FontSize);
 
             Branch = SettingsContainer.MemberSettings.BranchSettings ?? new BranchModel(ApplicationManager.Member.Id);
         }

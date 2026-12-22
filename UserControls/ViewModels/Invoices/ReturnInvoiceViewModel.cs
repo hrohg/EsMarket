@@ -11,6 +11,7 @@ using System.Windows.Threading;
 using CashReg.Helper;
 using CashReg.Interfaces;
 using CashReg.Models;
+using ReturnReceiptManager = CashReg.Managers.ReturnReceiptManager;
 using ES.Business.ExcelManager;
 using ES.Business.FileManager;
 using ES.Business.Helpers;
@@ -38,6 +39,10 @@ namespace UserControls.ViewModels.Invoices
     {
         #region Internal properties
         private PartnerModel _buyer;
+        /// <summary>
+        /// Վաճառքի ապրանքագիրը, որից ավելացվել են ապրանքները (ՀԴՄ կտրոնի համարը առաջարկելու համար)
+        /// </summary>
+        private InvoiceModel _sourceInvoice;
         #endregion Internal properties
 
         #region External properties
@@ -118,6 +123,7 @@ namespace UserControls.ViewModels.Invoices
             items = items.Where(s => s.ApproveDate != null && Partner != null && s.PartnerId == Partner.Id).ToList();
 
             var invoice = Helpers.SelectItemsManager.SelectInvoice(items, OrderInvoiceBy.ApprovedDate, false).FirstOrDefault();
+            if (invoice != null) _sourceInvoice = invoice;
             AddItemsFromInvoice(invoice);
         }
         public override void SetInvoiceItem(string code)
@@ -275,63 +281,148 @@ namespace UserControls.ViewModels.Invoices
 
         private bool CanPrintEcrTicket(object obj)
         {
-            return InvoiceItems.Any();
+            return ApplicationManager.Settings.IsEcrActivated && InvoiceItems.Any(s => s.Quantity > 0);
         }
 
+        /// <summary>
+        /// ՀԴՄ վերադարձի կտրոն (4.5.6 + 4.5.7)։
+        /// Կտրոնի համարն առաջարկվում է այն վաճառքից, որից ավելացվել են ապրանքները։
+        /// Եթե կտրոնի բոլոր տողերը վերադարձվում են ամբողջությամբ՝ ամբողջական վերադարձ, հակառակ դեպքում՝ մասնակի։
+        /// </summary>
         private void OnPrintEcrTicket(object obj)
         {
-            var ecrManager = EcrManager.EcrServer;
-            var invoicePaid = new EcrPaid
+            if (!CanPrintEcrTicket(obj)) return;
+
+            var defaultTicket = _sourceInvoice != null ? _sourceInvoice.RecipientTaxRegistration : null;
+            var ticketText = UserControls.ControlPanel.Controls.SelectManager.ReadText(defaultTicket, "Մուտքագրեք վերադարձվող ՀԴՄ կտրոնի համարը");
+            if (ticketText == null) return;
+            int ticketNumber;
+            if (!int.TryParse(ticketText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out ticketNumber) || ticketNumber <= 0)
             {
-                PaidAmount = (double?)InvoicePaid.Paid,
-                PaidAmountCard = (double?)InvoicePaid.ByCheck,
-                PartialAmount = (double?)InvoicePaid.Compensation,
-                PrePaymentAmount = (double?)(InvoicePaid.ReceivedPrepayment),
-                UseExtPos = false
-            };
-            ResponseReceiptModel responceReceiptViewModel = null;
-            List<IEcrReturnItem> itemsToReturn = new List<IEcrReturnItem>();
-            int ticketId = 0;
-            var ticketForReturn = ecrManager.GetReceiptReturnTicket(ticketId.ToString());
-            foreach (var invoiceItem in InvoiceItems)
-            {
-                var exItem = ticketForReturn.totals.SingleOrDefault(t => t.gc == invoiceItem.Code);
-                if (exItem != null)
-                    itemsToReturn.Add(new ReturnItem(int.Parse(exItem.rpid), (double)Math.Round(invoiceItem.Quantity ?? 0, 3)));
+                MessageManager.ShowMessage(string.Format("«{0}»-ը ՀԴՄ կտրոնի վավեր համար չէ:", ticketText), "ՀԴՄ վերադարձ", MessageBoxImage.Warning);
+                return;
             }
 
-            if (InvoiceItems.All(s => s.Quantity > 0))
+            try
             {
-                var products = InvoiceItems.Select(s => new TotalModel
+                var ecrManager = EcrManager.EcrServer;
+                var ticket = ecrManager.GetReceiptReturnTicket(ticketNumber.ToString(CultureInfo.InvariantCulture));
+                if (ticket == null || ticket.totals == null || ticket.totals.Length == 0)
                 {
-                    rpid = InvoiceItems.IndexOf(s).ToString(),
-                    adg = s.Product.HcdCs,
-                    gc = s.Code,
-                    gn = s.Description,
-                    mu = s.Mu,
-                    qty = s.Quantity != null ? s.Quantity.ToString() : "0",
-                    p = s.Product != null && s.Product.Price != null ? s.Product.Price.ToString() : "0",
-                    tt = ((s.Quantity ?? 0) * (s.Price ?? 0)).ToString(CultureInfo.InvariantCulture),
+                    MessageManager.OnMessage(string.Format("{0} ՀԴՄ կտրոնի ստացումը ձախողվել է: {1} ({2})", ticketNumber, ecrManager.Result.Description, ecrManager.Result.Code), MessageTypeEnum.Warning);
+                    return;
+                }
 
-                    dsc = s.Discount.ToString(),
-                    adsc = "0",
-                    dsct = s.Discount != null && s.Discount > 0 ? "1" : null
-                }).ToList();
+                string error;
+                var returnItems = GetEcrReturnItems(ticket, out error);
+                if (returnItems == null)
+                {
+                    MessageManager.ShowMessage(error, "ՀԴՄ վերադարձ", MessageBoxImage.Warning);
+                    return;
+                }
 
+                // Ամբողջական վերադարձ՝ եթե կտրոնի յուրաքանչյուր տող վերադարձվում է ամբողջ քանակով
+                var isFullReturn = ticket.totals.All(line =>
+                {
+                    var lineQuantity = ReturnReceiptManager.ParseNumber(line.qty) ?? 0;
+                    long rpId;
+                    var returned = long.TryParse(line.rpid, NumberStyles.Integer, CultureInfo.InvariantCulture, out rpId)
+                        ? returnItems.Where(i => i.RpId == rpId).Sum(i => i.Quantity) : 0;
+                    return Math.Abs(lineQuantity - returned) < 0.0005;
+                });
 
+                EcrPaid paid = null;
+                double returnTotal;
+                if (isFullReturn)
+                {
+                    returnTotal = ReturnReceiptManager.ParseNumber(ticket.ta) ?? ReturnReceiptManager.GetReturnTotal(ticket, returnItems);
+                }
+                else
+                {
+                    returnTotal = ReturnReceiptManager.GetReturnTotal(ticket, returnItems);
+                    var amounts = ReturnReceiptManager.SplitCardFirst(returnTotal, ticket);
+                    paid = new EcrPaid
+                    {
+                        PaidAmount = amounts.Cash,
+                        PaidAmountCard = amounts.Card,
+                        PrePaymentAmount = amounts.PrePayment,
+                        UseExtPos = false
+                    };
+                    if (!ReturnReceiptManager.ValidateReturn(ticket, returnItems.ToArray(), paid, out error))
+                    {
+                        MessageManager.ShowMessage(error, "ՀԴՄ վերադարձ", MessageBoxImage.Warning);
+                        return;
+                    }
+                }
 
-                //var = ticketForReturn.totals.Join(InvoiceItems, t => new { Code = t.gc, Price = t.p }, ii => new { Code = ii.Code, Price = ii.Price }, (t, ii) => new { t, ii });
-                ecrManager.PrintReceiptReturnTicket(ticketId, itemsToReturn.ToArray(), invoicePaid);
+                var question = string.Format("{0} ՀԴՄ կտրոնի {1} վերադարձ՝ {2} դրամ:",
+                    ticketNumber, isFullReturn ? "ամբողջական" : "մասնակի", ReturnReceiptManager.FormatNumber(returnTotal));
+                if (paid != null)
+                    question += string.Format("\nԿանխիկ՝ {0}, անկանխիկ՝ {1}, կանխավճար՝ {2}",
+                        ReturnReceiptManager.FormatNumber(paid.PaidAmount ?? 0), ReturnReceiptManager.FormatNumber(paid.PaidAmountCard ?? 0), ReturnReceiptManager.FormatNumber(paid.PrePaymentAmount ?? 0));
+                var invoiceTotal = (double)(InvoicePaid.Total ?? 0);
+                if (Math.Abs(invoiceTotal - returnTotal) >= 0.01)
+                    question += string.Format("\n\nՈւշադրություն. ապրանքագրի գումարը ({0}) տարբերվում է ՀԴՄ վերադարձի գումարից:", ReturnReceiptManager.FormatNumber(invoiceTotal));
+                question += "\n\nՇարունակե՞լ:";
+                if (MessageManager.ShowMessage(question, "ՀԴՄ վերադարձ", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+                var response = ecrManager.PrintReceiptReturnTicket(ticketNumber, isFullReturn ? null : returnItems.ToArray(), paid, ticket);
+                var message = response != null
+                    ? new MessageModel(string.Format("ՀԴՄ վերադարձի կտրոնի տպումն իրականացել է հաջողությամբ: {0}", response.Rseq), MessageTypeEnum.Success)
+                    : new MessageModel(string.Format("ՀԴՄ վերադարձի կտրոնի տպումը ձախողվել է: {0} ({1})", ecrManager.Result.Description, ecrManager.Result.Code), MessageTypeEnum.Warning);
+                MessageManager.OnMessage(message);
             }
-            //else
-            //{
-            //    var returnItems = InvoiceItems.Where(s => s.Quantity > 0).Select(s => (IEcrReturnItem)(new ReturnItem(InvoiceItems.IndexOf(s), (double)(s.Quantity ?? 0)))).ToArray();
-            //    ecrManager.PrintReceiptReturnTicket(returnItems, null);
-            //}
-            var message = responceReceiptViewModel != null ?
-                new MessageModel("ՀԴՄ կտրոնի տպումն իրականացել է հաջողությամբ:" + responceReceiptViewModel.Fiscal, MessageTypeEnum.Success)
-                : new MessageModel("ՀԴՄ կտրոնի տպումը ձախողվել է:" + string.Format(" {0} ({1})", ecrManager.Result.Description, ecrManager.Result.Code), MessageTypeEnum.Warning);
-            MessageManager.OnMessage(message);
+            catch (Exception ex)
+            {
+                MessageManager.OnMessage(string.Format("ՀԴՄ վերադարձի կտրոնի տպումը ձախողվել է: {0}", ex.Message), MessageTypeEnum.Error);
+            }
+        }
+
+        /// <summary>
+        /// Ապրանքագրի տողերը համապատասխանեցնում է կտրոնի տողերին ըստ ապրանքի կոդի։
+        /// Նույն կոդով մի քանի տողերի դեպքում քանակը բաշխվում է հերթականությամբ։
+        /// null՝ եթե որևէ ապրանք կտրոնում չկա կամ քանակը գերազանցում է։
+        /// </summary>
+        private List<IEcrReturnItem> GetEcrReturnItems(IReturnReceiptResponseModel ticket, out string error)
+        {
+            error = null;
+            var used = new Dictionary<TotalModel, double>();
+            var result = new List<IEcrReturnItem>();
+            foreach (var group in InvoiceItems.Where(s => s.Quantity > 0).GroupBy(s => s.Code))
+            {
+                var remaining = (double)group.Sum(s => s.Quantity ?? 0);
+                var lines = ticket.totals.Where(t => t != null && string.Equals((t.gc ?? string.Empty).Trim(), (group.Key ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+                if (!lines.Any())
+                {
+                    error = string.Format("«{0}» ({1}) ապրանքը վերադարձվող ՀԴՄ կտրոնում չկա:", group.First().Description, group.Key);
+                    return null;
+                }
+                foreach (var line in lines)
+                {
+                    if (remaining <= 0) break;
+                    int rpId;
+                    if (!int.TryParse(line.rpid, NumberStyles.Integer, CultureInfo.InvariantCulture, out rpId)) continue;
+                    double alreadyUsed;
+                    used.TryGetValue(line, out alreadyUsed);
+                    var available = (ReturnReceiptManager.ParseNumber(line.qty) ?? 0) - alreadyUsed;
+                    if (available <= 0) continue;
+                    var quantity = Math.Round(Math.Min(remaining, available), 3);
+                    result.Add(new ReturnItem(rpId, quantity));
+                    used[line] = alreadyUsed + quantity;
+                    remaining = Math.Round(remaining - quantity, 3);
+                }
+                if (remaining > 0)
+                {
+                    error = string.Format("«{0}» ({1}) ապրանքի վերադարձվող քանակը գերազանցում է ՀԴՄ կտրոնի քանակը {2}-ով:", group.First().Description, group.Key, ReturnReceiptManager.FormatNumber(remaining));
+                    return null;
+                }
+            }
+            if (!result.Any())
+            {
+                error = "Վերադարձվող ապրանքներ չկան:";
+                return null;
+            }
+            return result;
         }
 
         private ICommand _clearQuantitiesCpmmand;

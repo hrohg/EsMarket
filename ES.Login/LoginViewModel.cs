@@ -137,7 +137,7 @@ namespace ES.Login
         public ICommand RemoveCommand { get { return _removeCommand ?? (_removeCommand = new RelayCommand(OnRemove)); } }
 
         private ICommand _closeCommand;
-        public ICommand CloseCommnd
+        public ICommand CloseCommand
         {
             get
             {

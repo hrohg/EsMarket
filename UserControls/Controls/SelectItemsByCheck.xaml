@@ -71,6 +71,13 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
+                    <DataGridTemplateColumn  Header="Բաժին" Width="Auto" CanUserSort="True" SortMemberPath="Code">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate DataType="{x:Type controls:ProductItemsToSelect}">
+                                <TextBlock Text="{Binding Path = Code}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTemplateColumn  Header="Կոդ" Width="Auto" CanUserSort="True" SortMemberPath="Code">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate DataType="{x:Type controls:ProductItemsToSelect}">

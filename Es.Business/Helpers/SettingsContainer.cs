@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
 using System.Windows.Forms;
 using System.Xml.Serialization;
@@ -134,7 +135,7 @@ namespace ES.Business.Helpers
 
         #region External properties
         public int MemberId { get; set; }
-        
+
         #region General
 
         public string LastSelectedLanguage { get; set; }
@@ -158,6 +159,53 @@ namespace ES.Business.Helpers
         {
             get { return _useUnicCode; }
             set { _useUnicCode = value; }
+        }
+
+        // ECR (CashReg) exception log, global for all ECR configs. File: ecr_yyyyMMdd.log in EcrLogDirectory (null: the default folder)
+        [OptionalField]
+        private string _ecrLogDirectory;
+        public string EcrLogDirectory
+        {
+            get { return _ecrLogDirectory; }
+            set { _ecrLogDirectory = value; }
+        }
+        // Receipt header/footer and logo, common for all ECRs. null: not saved yet, taken from the ECR that already has them.
+        [OptionalField]
+        private List<EcrReceiptLine> _ecrReceiptHeaders;
+        [OptionalField]
+        private List<EcrReceiptLine> _ecrReceiptFooters;
+        [OptionalField]
+        private string _ecrReceiptLogoPath;
+        public List<EcrReceiptLine> EcrReceiptHeaders
+        {
+            get { return _ecrReceiptHeaders ?? (_ecrReceiptHeaders = EcrConfigs.Select(s => s.ReceiptHeaders).FirstOrDefault(s => s.Any()) ?? new List<EcrReceiptLine>()); }
+            set { _ecrReceiptHeaders = value; }
+        }
+        public List<EcrReceiptLine> EcrReceiptFooters
+        {
+            get { return _ecrReceiptFooters ?? (_ecrReceiptFooters = EcrConfigs.Select(s => s.ReceiptFooters).FirstOrDefault(s => s.Any()) ?? new List<EcrReceiptLine>()); }
+            set { _ecrReceiptFooters = value; }
+        }
+        public string EcrReceiptLogoPath
+        {
+            get { return _ecrReceiptLogoPath ?? (_ecrReceiptLogoPath = EcrConfigs.Select(s => s.ReceiptLogoPath).FirstOrDefault(s => !string.IsNullOrEmpty(s))); }
+            set { _ecrReceiptLogoPath = value; }
+        }
+
+        [OptionalField]
+        private bool _isEcrLogEnabled;
+        public bool IsEcrLogEnabled
+        {
+            get { return _isEcrLogEnabled; }
+            set { _isEcrLogEnabled = value; }
+        }
+
+        [OptionalField]
+        private ApplicationFontSize _fontSize;
+        public ApplicationFontSize FontSize
+        {
+            get { return _fontSize; }
+            set { _fontSize = value; }
         }
         #endregion General
 
@@ -239,7 +287,18 @@ namespace ES.Business.Helpers
         [XmlIgnore]
         public EcrConfig EcrConfig
         {
-            get { return _ecrConfig ?? (EcrConfigs.Any(s => s.IsActive) ? (_ecrConfig = EcrConfigs.Any(s => s.IsActive && s.IsDefault) ? EcrConfigs.SingleOrDefault(s => s.IsActive && s.IsDefault) : EcrConfigs.FirstOrDefault(s => s.IsActive)) : new EcrConfig()); }
+            get
+            {
+                try
+                {
+                    return _ecrConfig ?? (EcrConfigs.Any(s => s.IsActive) ? (_ecrConfig = EcrConfigs.Any(s => s.IsActive && s.IsDefault) ? EcrConfigs.SingleOrDefault(s => s.IsActive && s.IsDefault) : EcrConfigs.FirstOrDefault(s => s.IsActive)) : new EcrConfig());
+                }
+                catch (Exception ex)
+                {
+                    MessageManager.OnMessage($"ECR-ի կոնֆիգուրացիայի տվյալների բեռնումը ձախողվել է։ Խնդրում ենք ստուգել ECR-ի կոնֆիգուրացիայի տվյալները։\n{ex.Message}", MessageTypeEnum.Warning);
+                    return new EcrConfig();
+                }
+            }
         }
         public List<EcrConfig> EcrConfigs
         {

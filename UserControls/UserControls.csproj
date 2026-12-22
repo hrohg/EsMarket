@@ -341,6 +341,9 @@
       <DependentUpon>SaleUctrl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\View\ProductHistoryViewModel.cs" />
+    <Compile Include="Controls\EcrReceiptEditor.xaml.cs">
+      <DependentUpon>EcrReceiptEditor.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\WaitingCover.xaml.cs">
       <DependentUpon>WaitingCover.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -623,6 +626,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\View\Views\ProductHistoryTemplate.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\EcrReceiptEditor.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

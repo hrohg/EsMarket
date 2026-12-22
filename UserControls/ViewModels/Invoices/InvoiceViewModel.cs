@@ -315,6 +315,7 @@ namespace UserControls.ViewModels.Invoices
             ImportInvoiceCommand = new RelayCommand<ExportImportEnum>(OnImportInvoice, CanImportInvoice);
 
             // Paid commands
+            PaidInvoiceCommand = new RelayCommand(OnPaidInvoice, CanPaidInvoice);
             ExtendedPaymentCommand = new RelayCommand(OnExtendedPaiment, CanPaidInvoice);
         }
 
@@ -603,7 +604,7 @@ namespace UserControls.ViewModels.Invoices
                             invoiceItem.InvoiceId = Invoice.Id;
                             invoiceItem.ProductId = product.Id;
                             invoiceItem.Description = product.Description;
-                            invoiceItem.Note = product.Note;
+                            if (string.IsNullOrEmpty(invoiceItem.Note)) invoiceItem.Note = product.Note;
                             invoiceItem.Product = product;
                             InvoiceItems.Add(invoiceItem);
                         }
@@ -889,7 +890,7 @@ namespace UserControls.ViewModels.Invoices
         }
         public override void SetExternalText(ExternalTextImputEventArgs e)
         {
-            if (string.IsNullOrEmpty(e.Text)) return;
+            if (e == null || string.IsNullOrEmpty(e.Text)) return;
 
             if (!e.Text.StartsWith("0") && e.Text.Length == 16)
             {
@@ -1012,6 +1013,7 @@ namespace UserControls.ViewModels.Invoices
                     if (InvoiceItems.Any(s => s.AdditionalData.EMarks.Contains(code)))
                     {
                         MessageBox.Show("Հսկիչ նշանը կրկնվում է: Խնդրում ենք կրկին կարդալ ապրանքի Հսկիչ նշանը:", "Հսկիչ նշանի սխալ", MessageBoxButton.OK, MessageBoxImage.Error);
+                        InvoiceItem = new InvoiceItemsModel(Invoice, null);
                         return;
                     }
                     else
@@ -1376,17 +1378,16 @@ namespace UserControls.ViewModels.Invoices
 
         #region Paid command
 
-        private ICommand _paidInvoiceCommand;
-
-        public ICommand PaidInvoiceCommand
-        {
-            get { return _paidInvoiceCommand ?? (_paidInvoiceCommand = new RelayCommand(OnExtendedPaiment, CanPaidInvoice)); }
-        }
+        public ICommand PaidInvoiceCommand { get; private set; }
 
         private bool CanPaidInvoice(object obj)
         {
             return !Invoice.IsApproved;
         }
+        private void OnPaidInvoice(object obj)
+        {
+            InvoicePaid.Paid = Invoice.Total;
+        }        
         protected virtual void OnExtendedPaiment(object obj)
         {
             if (ExtendedPaymentViewModel == null)

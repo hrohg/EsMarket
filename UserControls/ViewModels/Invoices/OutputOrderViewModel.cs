@@ -9,6 +9,8 @@ using ES.DataAccess.Models;
 using Shared.Helpers;
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -97,6 +99,8 @@ namespace UserControls.ViewModels.Invoices
                 }
             }
         }
+
+        public int EMarksCount { get { return InvoiceItems.Sum(s => s.AdditionalData != null && s.AdditionalData.EMarks != null ? s.AdditionalData.EMarks.Count : 0); } }
         #endregion External properties
 
         #region Contructors
@@ -218,6 +222,12 @@ namespace UserControls.ViewModels.Invoices
                 PrepareToApprove();
             }
         }
+        protected virtual void OnInvoiceItemsPropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            base.OnInvoiceItemsPropertyChanged(sender, e);
+
+            RaisePropertyChanged(() => EMarksCount);
+        }
         protected virtual void PrepareToApprove()
         {
             Invoice.ApproverId = ApplicationManager.GetEsUser.UserId;
@@ -259,6 +269,8 @@ namespace UserControls.ViewModels.Invoices
         {
             //OnInputEmark(invoiceItem);
             base.OnAddInvoiceItem(invoiceItem);
+
+            RaisePropertyChanged(() => EMarksCount);
         }
 
         protected override InvoiceItemsModel GetInvoiceItem(string code)
@@ -311,6 +323,7 @@ namespace UserControls.ViewModels.Invoices
             {
                 return;
             }
+
             //var list = CollectionViewSource.GetDefaultView(InvoiceItems).Cast<InvoiceItemsModel>().ToList();
             var ctrl = new SaleInvoiceView(new SaleInvocieTicketViewModel(Invoice, InvoiceItems.ToList(), StockManager.GetStock(Invoice.FromStockId), InvoicePaid, Member));
 
@@ -326,7 +339,16 @@ namespace UserControls.ViewModels.Invoices
                     throw new ArgumentOutOfRangeException("printSize", printSize, null);
             }
         }
-
+        protected override void OnInvoiceItemChanged(InvoiceItemsModel invoiceItem)
+        {
+            base.OnInvoiceItemChanged(invoiceItem);
+            RaisePropertyChanged(() => EMarksCount);
+        }
+        protected override void OnInvoiceItemsChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            base.OnInvoiceItemsChanged(sender, e);
+            RaisePropertyChanged(() => EMarksCount);
+        }
         private bool CheckBeforeApprove()
         {
             if (InvoiceItems.Any(s => s.Quantity == 0))

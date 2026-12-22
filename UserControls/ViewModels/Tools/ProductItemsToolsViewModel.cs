@@ -127,7 +127,7 @@ namespace UserControls.ViewModels.Tools
             CanFloat = true;
             AnchorSide = AnchorSide.Left;
             _items = new List<ProductNodes>();
-            SelectItemCommand = new RelayCommand<ProductModel>(OnSelectItem);
+            SelectItemCommand = new RelayCommand<ProductNodes>(OnSelectItem);
             EditProductCommand = new RelayCommand(OnManagingProduct, CanManageProduct);
             ApplicationManager.Instance.CashProvider.ProductsUpdateing += OnProductsUpdating;
             ApplicationManager.Instance.CashProvider.ProductUpdated += OnProductsUpdated;
@@ -196,10 +196,12 @@ namespace UserControls.ViewModels.Tools
         {
             ApplicationManager.Instance.CashProvider.UpdateProductsAsync();
         }
-        private void OnSelectItem(ProductModel product)
+        private void OnSelectItem(ProductNodes productNode)
         {
             //var product = _products.FirstOrDefault(s => s.Id == SelectedItem.Value);
-            if (product == null) return;
+            if (productNode==null || productNode.Product == null) return;
+
+            var product = productNode.Product;
             var handle = OnProductItemSelected;
             if (handle != null)
             {

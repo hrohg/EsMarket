@@ -108,6 +108,7 @@
     <Compile Include="Behaviors\FocusPreviousElementBehaviors.cs" />
     <Compile Include="Behaviors\GetFocusBehavior.cs" />
     <Compile Include="Behaviors\ExtendedTextBoxBehavior.cs" />
+    <Compile Include="Behaviors\MouseDoubleClickBehavior.cs" />
     <Compile Include="Behaviors\MultiSelectBehaviours.cs" />
     <Compile Include="Behaviors\PasswordHelper.cs" />
     <Compile Include="Controls\DropDownMenuButton.cs" />
@@ -129,6 +130,7 @@
     <Compile Include="Helpers\DispatcherWrapper.cs" />
     <Compile Include="Helpers\Ean13.cs" />
     <Compile Include="Helpers\ExpressionSolver.cs" />
+    <Compile Include="Helpers\FontSizeManager.cs" />
     <Compile Include="Helpers\ImageState.cs" />
     <Compile Include="Helpers\SearchHelper.cs" />
     <Compile Include="Helpers\SerialPortReader.cs" />

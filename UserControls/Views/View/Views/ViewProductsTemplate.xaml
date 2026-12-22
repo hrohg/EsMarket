@@ -126,59 +126,66 @@
 
                             <controls:ProductItemDataGrid ItemsSource="{Binding ItemsView.View}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False">
                                 <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="Կոդ" CanUserSort="True" SortMemberPath="Code">
+                                    <DataGridTemplateColumn Header="Բաժին" CanUserSort="True" SortMemberPath="Stock.Name">
                                         <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate DataType="{x:Type models:ProductOrderModel}">
-                                                <TextBlock Text="{Binding Code}"/>
+                                            <DataTemplate DataType="{x:Type models:StockProducts}">
+                                                <TextBlock Text="{Binding Stock.Name}"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="Անվանում" CanUserSort="True" SortMemberPath="Description">
+                                    <DataGridTemplateColumn Header="Կոդ" CanUserSort="True" SortMemberPath="ProductModel.Code">
                                         <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate DataType="{x:Type models:ProductOrderModel}">
-                                                <TextBlock Text="{Binding Description}"/>
+                                            <DataTemplate DataType="{x:Type models:StockProducts}">
+                                                <TextBlock Text="{Binding ProductModel.Code}"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="ՉՄ" CanUserSort="True" SortMemberPath="Mu">
+                                    <DataGridTemplateColumn Header="Անվանում" CanUserSort="True" SortMemberPath="ProductModel.Description">
                                         <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate DataType="{x:Type models:ProductOrderModel}">
-                                                <TextBlock Text="{Binding Mu, Mode=OneWay}" HorizontalAlignment="Center"/>
+                                            <DataTemplate DataType="{x:Type models:StockProducts}">
+                                                <TextBlock Text="{Binding ProductModel.Description}"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="Մին քանակ" CanUserSort="True" SortMemberPath="Product.MinQuantity">
+                                    <DataGridTemplateColumn Header="ՉՄ" CanUserSort="True" SortMemberPath="ProductModel.Mu">
                                         <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate DataType="{x:Type models:ProductOrderModel}">
-                                                <TextBlock Text="{Binding Product.MinQuantity, StringFormat='# ##0.##'}" HorizontalAlignment="Right"/>
+                                            <DataTemplate DataType="{x:Type models:StockProducts}">
+                                                <TextBlock Text="{Binding ProductModel.Mu, Mode=OneWay}" HorizontalAlignment="Center"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="Մնացորդ" CanUserSort="True" SortMemberPath="ExistingQuantity">
+                                    <DataGridTemplateColumn Header="Մին քանակ" CanUserSort="True" SortMemberPath="ProductModel.MinQuantity">
                                         <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate DataType="{x:Type models:ProductOrderModel}">
-                                                <TextBlock Text="{Binding ExistingQuantity, StringFormat='# ##0.###'}" HorizontalAlignment="Right"/>
+                                            <DataTemplate DataType="{x:Type models:StockProducts}">
+                                                <TextBlock Text="{Binding ProductModel.MinQuantity, StringFormat='# ##0.##'}" HorizontalAlignment="Right"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="Գին" CanUserSort="True" SortMemberPath="Product.Price">
+                                    <DataGridTemplateColumn Header="Մնացորդ" CanUserSort="True" SortMemberPath="Quantity">
                                         <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate DataType="{x:Type models:ProductOrderModel}">
-                                                <TextBlock Text="{Binding Product.Price, StringFormat='# ##0.##'}" FontStyle="Italic" HorizontalAlignment="Right"/>
+                                            <DataTemplate DataType="{x:Type models:StockProducts}">
+                                                <TextBlock Text="{Binding Quantity, StringFormat='# ##0.###'}" HorizontalAlignment="Right"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Գին" CanUserSort="True" SortMemberPath="ProductModel.Price">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate DataType="{x:Type models:StockProducts}">
+                                                <TextBlock Text="{Binding ProductModel.Price, StringFormat='# ##0.##'}" FontStyle="Italic" HorizontalAlignment="Right"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
                                     <DataGridTemplateColumn Header="Գումար" CanUserSort="True" SortMemberPath="Amount">
                                         <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate DataType="{x:Type models:ProductOrderModel}">
+                                            <DataTemplate DataType="{x:Type models:StockProducts}">
                                                 <TextBlock Text="{Binding Amount, StringFormat='# ##0.##'}" FontStyle="Italic" HorizontalAlignment="Right"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
                                     <DataGridTemplateColumn Header="Նշումներ">
                                         <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate DataType="{x:Type models:ProductOrderModel}">
-                                                <TextBlock Text="{Binding Note}"/>
+                                            <DataTemplate DataType="{x:Type models:StockProducts}">
+                                                <TextBlock Text="{Binding ProductModel.Note}"/>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
@@ -187,6 +194,7 @@
                         </DataTemplate>
                     </ContentControl.Resources>
                 </ContentControl>
+                
                 <StackPanel Grid.Row="3" HorizontalAlignment="Right" Orientation="Horizontal" Margin="3">
                     <TextBlock Text="Տեսականի" Margin="3 0"/>
                     <TextBlock Text="{Binding Count, StringFormat={}{0:#,0.##}}" Margin="3 0" Foreground="Blue"/>
@@ -197,11 +205,13 @@
                     <TextBlock Text="Վսճառքի գին" Margin="3 0"/>
                     <TextBlock Text="{Binding Price, StringFormat={}{0:#,0.##}}" Margin="3 0" Foreground="Blue"/>
                 </StackPanel>
+                
                 <StackPanel Grid.Row="4" HorizontalAlignment="Right" Orientation="Horizontal" Margin="1">
                     <Button Content="Թարմացնել" Width="80" Command="{Binding UpdateCommand}"/>
                     <Button Content="Արտահանել" Margin="1" Width="80" Command="{Binding ExportCommand}" CommandParameter="{x:Static helpers:ExportImportEnum.Excel}"/>
                     <Button Content ="Տպել" Width="80" Command="{Binding PrintCommand}"/>
                 </StackPanel>
+                
             </Grid>
             <controls:WaitingCover Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"/>
         </Grid>

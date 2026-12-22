@@ -90,6 +90,72 @@ namespace ES.Business.ExcelManager
                 //xlApp.Dispose();
             }
         }
+        public static bool ExportProducts(List<Tuple<string, string>> headerMetadatas, List<StockProducts> products)
+        {
+            if (products == null) return false;
+            var xlApp = new ExcelDataContent(false);
+
+            var xlWSh = xlApp.GetWorksheet();
+            if (xlWSh == null) return false;
+            xlWSh.Activate();
+
+            int nextRow = 1, nextColumn = 1;
+            try
+            {
+                foreach (var headerMetadata in headerMetadatas)
+                {
+                    xlWSh.Cells[nextRow, nextColumn] = headerMetadata.Item1;
+                    nextColumn++;
+                }
+
+                foreach (var item in products)
+                {
+                    nextColumn = 0;
+                    nextRow++;
+                    foreach (var headerMetadata in headerMetadatas)
+                    {
+                        nextColumn++;
+                        Type type = item.GetType();
+                        PropertyInfo info = type.GetProperty(headerMetadata.Item2);
+                        if (info == null) continue;
+                        var value = info.GetValue(item, null);
+                        if (value == null) continue;
+                        var valueType = value.GetType();
+                        if (value.IsObservableCollection())
+                        {
+                            IEnumerable elements = value as IEnumerable;
+                            foreach (var el in elements)
+                            {
+                                StockProducts stockProducts = el as StockProducts;
+                                if (el == null) continue;
+                                if (stockProducts.Stock.Name != headerMetadata.Item1) continue;
+                                xlWSh.Cells[nextRow, nextColumn] = stockProducts.Quantity;
+                                break;
+                                type = el.GetType();
+                                info = type.GetProperty("Quantity");
+                                if (info == null) continue;
+                                value = info.GetValue(el, null);
+                                xlWSh.Cells[nextRow, nextColumn] = value;
+                            }
+                        }
+                        else
+                        {
+                            xlWSh.Cells[nextRow, nextColumn] = value;
+                        }
+                    }
+                }
+                xlApp.Show();
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            finally
+            {
+                //xlApp.Dispose();
+            }
+        }
         private static bool IsObservableCollection(this object candidate)
         {
             if (null == candidate) return false;
@@ -123,7 +189,51 @@ namespace ES.Business.ExcelManager
             // throws InvalidCastException if types are incompatible
             return (T)retval;
         }
+        public static bool ExportProducts(List<StockProducts> products)
+        {
+            if (products == null) return false;
+            var xlApp = new ExcelDataContent(false);
 
+            var xlWSh = xlApp.GetWorksheet();
+            if (xlWSh == null) return false;
+            xlWSh.Activate();
+
+            var nextRow = 1;
+            try
+            {
+                xlWSh.Cells[nextRow, 1] = "Կոդ";
+                xlWSh.Cells[nextRow, 2] = "ԱՏԳՏ";
+                xlWSh.Cells[nextRow, 3] = "Անվանում";
+                xlWSh.Cells[nextRow, 4] = "Չմ";
+                xlWSh.Cells[nextRow, 5] = "Առկա քանակ";
+                xlWSh.Cells[nextRow, 6] = "Գին";
+                xlWSh.Cells[nextRow, 7] = "Գումար";
+                xlWSh.Cells[nextRow, 8] = "Նշումներ";
+                nextRow++;
+                foreach (var item in products)
+                {
+                    xlWSh.Cells[nextRow, 1] = item.ProductModel.Code;
+                    xlWSh.Cells[nextRow, 2] = item.ProductModel.HcdCs;
+                    xlWSh.Cells[nextRow, 3] = item.ProductModel.Description;
+                    xlWSh.Cells[nextRow, 4] = item.ProductModel.Mu;
+                    xlWSh.Cells[nextRow, 5] = item.Quantity;
+                    xlWSh.Cells[nextRow, 6] = item.ProductModel != null ? item.ProductModel.Price : 0;
+                    xlWSh.Cells[nextRow, 7] = item.Quantity * (item.ProductModel != null ? item.ProductModel.Price : 0);
+                    xlWSh.Cells[nextRow, 8] = item.ProductModel.Note;
+                    nextRow++;
+                }
+                xlApp.Show();
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            finally
+            {
+                //xlApp.Dispose();
+            }
+        }
         public static bool ExportProducts(List<ProductOrderModel> productOrderItems)
         {
             if (productOrderItems == null) return false;

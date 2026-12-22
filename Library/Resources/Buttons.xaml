@@ -8,6 +8,7 @@
        <Setter Property="Margin" Value="3 1"/>
         <Setter Property="BorderBrush" Value="#ACB3BC"/>
        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
    </Style>
 
     <Style x:Key="{ComponentResourceKey TypeInTargetAssembly={x:Type res:ResourceKeys}, ResourceId=NoChromeToggleButton}" TargetType="{x:Type ToggleButton}">
@@ -229,6 +230,25 @@
                     <DataTemplate.Triggers>
                         <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource TemplatedParent}}" Value="false">
                             <Setter TargetName="Image" Property="Opacity" Value=".3"/>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Default ECR payment system for the sale: the content is the payment system name, faded when off (the system is asked) -->
+    <Style x:Key="PaymentSystemToggleButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource {x:Static res:ResourceKeys.NoChromeToggleButtonKey}}">
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Border x:Name="Frame" BorderThickness="1" BorderBrush="Gray" CornerRadius="3" Padding="4 1" Height="24" SnapsToDevicePixels="True">
+                        <TextBlock x:Name="Text" Text="{Binding}" VerticalAlignment="Center" MaxWidth="120" TextTrimming="CharacterEllipsis"/>
+                    </Border>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource TemplatedParent}}" Value="false">
+                            <Setter TargetName="Frame" Property="Opacity" Value=".3"/>
+                            <Setter TargetName="Text" Property="TextDecorations" Value="Strikethrough"/>
                         </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>

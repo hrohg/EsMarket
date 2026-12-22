@@ -24,6 +24,7 @@ namespace UserControls.ViewModels.Invoices
     {
         #region Internal fields
         private ObservableCollection<InvoiceItemsModel> _invoiceItems = new ObservableCollection<InvoiceItemsModel>();
+        private readonly List<InvoiceItemsModel> _trackedItems = new List<InvoiceItemsModel>();
         #endregion Internal fields
 
         #region Internal properties
@@ -49,7 +50,6 @@ namespace UserControls.ViewModels.Invoices
 
         #region Invoice
 
-        private const string InvoiceProperty = "Invoice";
         private InvoiceModel _invoice;
 
         public InvoiceModel Invoice
@@ -59,7 +59,7 @@ namespace UserControls.ViewModels.Invoices
             {
                 if (value == null) return;
                 _invoice = value;
-                RaisePropertyChanged(InvoiceProperty);
+                RaisePropertyChanged(() => Invoice);
             }
         }
 
@@ -68,11 +68,21 @@ namespace UserControls.ViewModels.Invoices
             get { return _invoiceItems; }
             set
             {
+                if (ReferenceEquals(_invoiceItems, value)) return;
+                if (_invoiceItems != null) _invoiceItems.CollectionChanged -= OnInvoiceItemsChanged;
+
+                UntrackAll();
+
                 _invoiceItems = value;
-                RaisePropertyChanged("InvoiceItems");
+                if (_invoiceItems != null)
+                {
+                    _invoiceItems.CollectionChanged += OnInvoiceItemsChanged;
+                    foreach (var item in _invoiceItems) TrackItem(item);
+                }
+                RaisePropertyChanged(() => InvoiceItems);
+                RaisePropertyChanged(FilteredInvoiceItemsProperty);
             }
         }
-
 
         #endregion Invoice
 
@@ -88,20 +98,19 @@ namespace UserControls.ViewModels.Invoices
         {
             get
             {
-                return
-                    new ObservableCollection<InvoiceItemsModel>(InvoiceItems.Where(s => string.IsNullOrEmpty(Filter) ||
-                                                                                        s.Code.Contains(Filter) ||
-                                                                                        s.Description.Contains(Filter) ||
-                                                                                        s.Price.ToString()
-                                                                                            .Contains(Filter)));
+                if (InvoiceItems == null) return new ObservableCollection<InvoiceItemsModel>();
+                if (string.IsNullOrEmpty(Filter)) return new ObservableCollection<InvoiceItemsModel>(InvoiceItems);
+                return new ObservableCollection<InvoiceItemsModel>(InvoiceItems.Where(s => Matches(s.Code) || Matches(s.Description) || s.Price.ToString().Contains(Filter)));
             }
         }
-
+        private bool Matches(string value)
+        {
+            return value != null && value.IndexOf(Filter, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
         #endregion Filter
 
         #region Stocks
 
-        private const string FromStockProperty = "FromStock";
         protected List<StockModel> FromStocks { get; set; }
         private StockModel _fromStock;
 
@@ -114,13 +123,12 @@ namespace UserControls.ViewModels.Invoices
                 Invoice.FromStockId = value != null ? value.Id : (short?)null;
                 //Invoice.ProviderName = value != null ? value.FullName : string.Empty;
                 if (value != null) FromStocks = new List<StockModel> { value };
-                RaisePropertyChanged(FromStockProperty);
-                RaisePropertyChanged("Description");
+                RaisePropertyChanged(() => FromStock);
+                RaisePropertyChanged(() => Description);
                 IsModified = true;
             }
         }
 
-        private const string ToStockProperty = "ToStock";
         private StockModel _toStock;
 
         public virtual StockModel ToStock
@@ -131,8 +139,8 @@ namespace UserControls.ViewModels.Invoices
                 _toStock = value;
                 Invoice.ToStockId = value != null ? value.Id : (short?)null;
                 //Invoice.RecipientName = value != null ? value.FullName : string.Empty;
-                RaisePropertyChanged(ToStockProperty);
-                RaisePropertyChanged("Description");
+                RaisePropertyChanged(() => ToStock);
+                RaisePropertyChanged(() => Description);
                 IsModified = true;
             }
         }
@@ -182,7 +190,7 @@ namespace UserControls.ViewModels.Invoices
         }
         public bool AllowAccountsReceivable
         {
-            get
+            get 
             {
                 if (Partner == null || Invoice == null) return false;
                 switch ((InvoiceType)Invoice.InvoiceTypeId)
@@ -233,7 +241,9 @@ namespace UserControls.ViewModels.Invoices
 
             RaisePropertyChanged(() => Partner);
             RaisePropertyChanged(() => HasPartnerPrepayment);
+
             RaisePropertyChanged(() => AllowCashReceivable);
+            RaisePropertyChanged(() => AllowByCheckReceivable);
             RaisePropertyChanged(() => AllowAccountsReceivable);
         }
         #endregion Partner
@@ -244,8 +254,7 @@ namespace UserControls.ViewModels.Invoices
         {
             get
             {
-                return string.Format("Տեղափոխման ապրանքագիր ({0} -> {1})", FromStock != null ? FromStock.Name : string.Empty,
-                    ToStock != null ? ToStock.Name : string.Empty);
+                return Title; //string.Format("Տեղափոխման ապրանքագիր ({0} -> {1})", FromStock != null ? FromStock.Name : string.Empty, ToStock != null ? ToStock.Name : string.Empty);
             }
         }
 
@@ -257,9 +266,8 @@ namespace UserControls.ViewModels.Invoices
         }
 
         public InvoiceViewModelBase(Guid id)
-            : this()
         {
-            Invoice = InvoicesManager.GetInvoice(id);
+            _invoice = InvoicesManager.GetInvoice(id);
             Initialize();
         }
 
@@ -270,7 +278,10 @@ namespace UserControls.ViewModels.Invoices
         private void Initialize()
         {
             Title = "Ապրանքագիր";
+
+            InvoiceItems.CollectionChanged -= OnInvoiceItemsChanged; // added: no double subscribe
             InvoiceItems.CollectionChanged += OnInvoiceItemsChanged;
+
             if (Invoice == null)
             {
                 Invoice = new InvoiceModel(ApplicationManager.GetEsUser, ApplicationManager.Instance.GetMember);
@@ -286,29 +297,24 @@ namespace UserControls.ViewModels.Invoices
 
         protected virtual void OnInvoiceItemsChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
-            if (e.Action == NotifyCollectionChangedAction.Remove)
+            if (e.Action == NotifyCollectionChangedAction.Reset)
             {
-                foreach (InvoiceItemsModel item in e.OldItems)
-                {
-                    //Removed items
-                    if (item != null) item.PropertyChanged -= OnInvoiceItemsPropertyChanged;
-                }
+                UntrackAll();
+                foreach (var item in InvoiceItems) TrackItem(item);
             }
-            else if (e.Action == NotifyCollectionChangedAction.Add)
+            else
             {
-                foreach (InvoiceItemsModel item in e.NewItems)
-                {
-                    //Added items
-                    if (item != null)
-                    {
-                        item.PropertyChanged -= OnInvoiceItemsPropertyChanged;
-                        item.PropertyChanged += OnInvoiceItemsPropertyChanged;
-                    }
-                }
+                if (e.OldItems != null) foreach (InvoiceItemsModel item in e.OldItems) UntrackItem(item);
+                if (e.NewItems != null) foreach (InvoiceItemsModel item in e.NewItems) TrackItem(item);
             }
             OnInvoiceItemsPropertyChanged(null, null);
         }
 
+        private void OnInvoiceItemsChanged(InvoiceItemsModel invoiceItem)
+        {
+            IsModified = true;
+            RaisePropertyChanged(FilteredInvoiceItemsProperty);
+        }
         protected virtual void OnInvoiceItemsPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             IsModified = true;
@@ -332,6 +338,31 @@ namespace UserControls.ViewModels.Invoices
         protected virtual void LoadInvoiceItem(InvoiceItemsModel invoiceItem)
         {
             InvoiceItems.Add(invoiceItem);
+        }
+
+        private void TrackItem(InvoiceItemsModel item)
+        {
+            if (item == null) return;
+            item.InvoiceItemChanged -= OnInvoiceItemsChanged;
+            item.InvoiceItemChanged += OnInvoiceItemsChanged;
+
+            item.PropertyChanged -= OnInvoiceItemsPropertyChanged;
+            item.PropertyChanged += OnInvoiceItemsPropertyChanged;
+
+            _trackedItems.Add(item);
+        }        
+
+        private void UntrackItem(InvoiceItemsModel item)
+        {
+            if (item == null) return;
+            item.PropertyChanged -= OnInvoiceItemsPropertyChanged;
+            _trackedItems.Remove(item);
+        }
+
+        private void UntrackAll()
+        {
+            foreach (var item in _trackedItems) item.PropertyChanged -= OnInvoiceItemsPropertyChanged;
+            _trackedItems.Clear();
         }
         #endregion Internal methods
 

@@ -1,5 +1,6 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Generic.xaml"/>
         <ResourceDictionary Source="TextBlocks.xaml"/>
@@ -13,6 +14,85 @@
 
     <SolidColorBrush x:Key="OutsideFontColor" Color="#FF9906" />
 
+    <!--Font sizes, replaced at runtime by FontSizeManager according to general settings (keep in sync with FontSizeManager standard sizes)-->
+    <sys:Double x:Key="TextBlockFontSize">10</sys:Double>
+    <sys:Double x:Key="TextBoxFontSize">16</sys:Double>
+    <sys:Double x:Key="ControlFontSize">12</sys:Double>
+    <sys:Double x:Key="HeaderFontSize">16</sys:Double>
+    <sys:Double x:Key="MenuFontSize">11</sys:Double>
+    <sys:Double x:Key="TabHeaderFontSize">10</sys:Double>
+    <sys:Double x:Key="ListItemFontSize">12</sys:Double>
 
+    <!--Default control styles bound to the font size settings. TextBlock, TextBox and Button styles are in TextBlocks.xaml, TextBoxes.xaml and Buttons.xaml-->
+    <Style TargetType="{x:Type Label}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type CheckBox}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type RadioButton}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type ToggleButton}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type ComboBox}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type PasswordBox}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type DatePicker}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type GroupBox}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type Expander}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type ToolTip}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type StatusBar}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type DataGrid}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type ListBox}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type ListView}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type TreeView}">
+        <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type Menu}">
+        <Setter Property="FontSize" Value="{DynamicResource MenuFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type ContextMenu}">
+        <Setter Property="FontSize" Value="{DynamicResource MenuFontSize}"/>
+    </Style>
+
+    <Style TargetType="{x:Type MenuItem}">
+        <Setter Property="FontSize" Value="{DynamicResource MenuFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type TabItem}">
+        <Setter Property="FontSize" Value="{DynamicResource TabHeaderFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type ListBoxItem}">
+        <Setter Property="FontSize" Value="{DynamicResource ListItemFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type ListViewItem}">
+        <Setter Property="FontSize" Value="{DynamicResource ListItemFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type ComboBoxItem}">
+        <Setter Property="FontSize" Value="{DynamicResource ListItemFontSize}"/>
+    </Style>
+    <Style TargetType="{x:Type TreeViewItem}">
+        <Setter Property="FontSize" Value="{DynamicResource ListItemFontSize}"/>
+    </Style>
 
 </ResourceDictionary>

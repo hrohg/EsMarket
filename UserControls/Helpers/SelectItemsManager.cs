@@ -97,7 +97,8 @@ namespace UserControls.Helpers
             List<Guid> cashDeskIds = new List<Guid>();
             if (isCash.HasValue)
             {
-                cashDeskIds = isCash.Value ? ApplicationManager.Settings.SettingsContainer.MemberSettings.SaleCashDesks : ApplicationManager.Settings.SettingsContainer.MemberSettings.SaleBankAccounts;
+                // Copy: the list is extended below and must not change the settings
+                cashDeskIds.AddRange(isCash.Value ? ApplicationManager.Settings.SettingsContainer.MemberSettings.SaleCashDesks : ApplicationManager.Settings.SettingsContainer.MemberSettings.SaleBankAccounts);
             }
             else
             {
@@ -106,7 +107,7 @@ namespace UserControls.Helpers
             }
             if (!cashDeskIds.Any())
             {
-                cashDeskIds.AddRange(CashDeskManager.GetCashDesks().Select(s => s.Id));
+                cashDeskIds.AddRange(CashDeskManager.GetCashDesks(isCash).Select(s => s.Id));
             }
             var cashDesks = SelectCashDesksByIds(cashDeskIds);
             if (cashDesks.Count < 2) return cashDesks;

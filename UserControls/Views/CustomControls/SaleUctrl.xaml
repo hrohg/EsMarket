@@ -81,8 +81,9 @@
             </Grid.ContextMenu>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="3*"/>
+                <RowDefinition Height="5"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <Grid Grid.Row="0" >
@@ -96,6 +97,11 @@
                     <ToggleButton Style="{DynamicResource AddSingleToggleButtinStyle}" IsChecked="{Binding AddBySingle}" ToolTip="{Binding AddSingleTooltip}" Visibility="{Binding AddSingleVisibility, Mode=OneWay}" Margin="3 0"/>
                     <ToggleButton Style="{DynamicResource EcrToggleButtinStyle}" IsChecked="{Binding IsEcrActivated}" ToolTip="{Binding EcrButtonTooltip}" Margin="3 0"/>
                     <ToggleButton Style="{DynamicResource PosToggleButtinStyle}" IsChecked="{Binding UseExtPos}" ToolTip="{Binding PosButtonTooltip}" IsEnabled="{Binding IsEcrActivated}" Margin="3 0"/>
+                    <ToggleButton Style="{DynamicResource PaymentSystemToggleButtonStyle}" Content="{Binding DefaultPaymentSystemName}"
+                                  IsChecked="{Binding UseDefaultPaymentSystem}" ToolTip="{Binding PaymentSystemButtonTooltip}"
+                                  IsEnabled="{Binding CanUseDefaultPaymentSystem}"
+                                  Visibility="{Binding HasDefaultPaymentSystem, Converter={StaticResource BoolToVisibilityConverter}}"
+                                  ToolTipService.ShowOnDisabled="True" Margin="3 0"/>
 
                     <ToggleButton Style="{DynamicResource PrinterToggleButtinStyle}"
                                   IsChecked="{Binding IsPrintTicket}" ToolTip="{Binding SalePrinterButtonTooltip}"
@@ -357,9 +363,6 @@
                         </TextBox>
                     </Grid>
                 </Border>
-                <!--<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="3" Visibility="Collapsed">
-            <CheckBox Name="CbAddSingle" Content="Ավելացնել մեկական" IsChecked="{Binding SaleBySingle}"  Margin="5" VerticalContentAlignment="Center" VerticalAlignment="Center" Focusable="False" HorizontalContentAlignment="Right"/>
-        </StackPanel>-->
 
                 <extendedControls:ExtendedDataGrid Grid.Row="1" x:Name="DgInvoiceItems"   ItemsSource="{Binding InvoiceItems}" 
                                            SelectedItem="{Binding SelectedInvoiceItem}" VerticalContentAlignment="Stretch"
@@ -485,10 +488,13 @@
                         <ColumnDefinition/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Text="Նշումներ" VerticalAlignment="Top" HorizontalAlignment="Left" FontSize="12"/>
-                        <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="70" VerticalContentAlignment="Top" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" VerticalAlignment="Stretch"/>
-                    </StackPanel>
+                    <Grid Grid.Column="0">
+                        <StackPanel>
+                            <TextBlock Text="Նշումներ" VerticalAlignment="Top" HorizontalAlignment="Left" FontSize="12"/>
+                            <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="70" Margin="0 0 5 0" VerticalContentAlignment="Top" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" VerticalAlignment="Stretch"/>
+                        </StackPanel>
+                    </Grid>
+
                     <Grid Grid.Row="0" Grid.Column="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition/>
@@ -529,9 +535,16 @@
                 </Grid>
             </Grid>
 
-            <Grid Grid.Row="2">
+            <GridSplitter Grid.Row="2"
+                  Height="5"
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Center"
+                  ResizeDirection="Rows"
+                  ResizeBehavior="PreviousAndNext" />
+
+            <Grid Grid.Row="3">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <Popup x:Name="Popup" IsOpen="{Binding IsExtendedPaymentOpen}" StaysOpen="False" Placement="Mouse" HorizontalOffset="10" VerticalOffset="10" AllowsTransparency="True" Focusable="True">
@@ -540,10 +553,18 @@
                         <ContentControl Content="{Binding DataContext.ExtendedPaymentViewModel, ElementName=Popup}"/>
                     </Grid>
                 </Popup>
-                <Expander x:Name="PaidExpander" Grid.Row="0" Header ="Վճարում" IsExpanded="True" BorderBrush="Blue" IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}">
-                    <StackPanel  Orientation="Horizontal"  HorizontalAlignment="Right" CanHorizontallyScroll="True">
-                        <TextBlock Foreground="Red" FontSize="72" Text="{Binding Path=Invoice.Total, StringFormat={}{0:#,#.##}}"/>
-                        <GroupBox>
+                <!--<Expander x:Name="PaidExpander" Grid.Row="0" Header ="Վճարում" IsExpanded="True" BorderBrush="Blue" IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}" VerticalAlignment="Stretch">-->
+                <Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Viewbox Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Center">
+                            <TextBlock Foreground="Red" FontSize="72" Text="{Binding Invoice.Total, StringFormat={}{0:#,#.##}}" />
+                        </Viewbox>
+                        <GroupBox Grid.Column="1" VerticalAlignment="Top">
                             <GroupBox.Header>
                                 <TextBlock Text="Վճարում" FontSize="10"/>
                             </GroupBox.Header>
@@ -593,10 +614,9 @@
                                 </StackPanel>
                             </StackPanel>
                         </GroupBox>
-
-                        <GroupBox>
+                        <GroupBox Grid.Column="2" VerticalAlignment="Top">
                             <GroupBox.Header>
-                                <Label Content="Մանր" FontSize="10"/>
+                                <TextBlock Text="Մանր" FontSize="10"/>
                             </GroupBox.Header>
                             <StackPanel VerticalAlignment="Bottom">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -612,9 +632,10 @@
                                              Width="100" FontSize="15" Height="25" Margin="1" Foreground="Green"/>
                                 </StackPanel>
                             </StackPanel>
-                        </GroupBox> 
-                    </StackPanel>
-                </Expander>
+                        </GroupBox>
+                    </Grid>
+                </Grid>
+                <!--</Expander>-->
                 <Grid Grid.Row="1">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -622,12 +643,16 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,10, 0, 0">
-                        <TextBlock Text="Տող"/>
+                        <TextBlock Text="Տող:"/>
                         <TextBlock Text="{Binding ProductCount, StringFormat=N0}" Foreground="Blue"/>
-                        <TextBlock Text="Քանակ"/>
+                        <TextBlock Text="Քանակ:"/>
                         <TextBlock Text="{Binding ProductQuantity, StringFormat=N}" Foreground="Blue"/>
-                        <TextBlock Text="Գումար"/>
+                        <TextBlock Text="Գումար:"/>
                         <TextBlock Text="{Binding Invoice.Total, StringFormat=N}" Foreground="Blue"/>
+
+                        <TextBlock Text="Emark: "/>
+                        <TextBlock Text="{Binding Path=EMarksCount, StringFormat=N0}" Foreground="Blue"/>
+
                         <Button Style="{DynamicResource SaveButtonStyle}"
                         Command="{Binding SaveInvoiceCommand}"
                         ToolTip="Հիշել Ctrl+S" Margin="3 0"/>

@@ -125,3 +125,12 @@ D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\obj\Debug\Es.Mar
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\obj\Debug\Es.Marke.89781128.Up2Date
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\obj\Debug\Es.Market.Tools.dll
 D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\obj\Debug\Es.Market.Tools.pdb
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\System.Text.Json.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\System.Memory.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\System.Threading.Tasks.Extensions.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\System.IO.Pipelines.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\System.Text.Encodings.Web.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\System.Numerics.Vectors.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\Microsoft.Bcl.AsyncInterfaces.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\System.Runtime.CompilerServices.Unsafe.dll
+D:\Users\Hrayr\VsProjects\Es solutions\EsMarket\Es.Market.Tools\bin\Debug\System.Buffers.dll

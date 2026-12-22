@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 
@@ -11,12 +11,26 @@ namespace ES.Data.Models.Invoices
     {
 
         public event OnDataChanged DataChanged;
-        public ObservableCollection<string> EMarks { get; set; }
+        private ObservableCollection<string> _eMarks;
+        public ObservableCollection<string> EMarks
+        {
+            get { return _eMarks; }
+            set
+            {
+                if (_eMarks != null) _eMarks.CollectionChanged -= OnEMarksCollectionChanged;
+                _eMarks = value ?? new ObservableCollection<string>();
+                _eMarks.CollectionChanged += OnEMarksCollectionChanged;
+                OnDataChanged();
+            }
+        }
 
         public InvoiceItemAdditionalData()
         {
             EMarks = new ObservableCollection<string>();
-            EMarks.CollectionChanged += (object sender, NotifyCollectionChangedEventArgs e) => { OnDataChanged(); };
+        }
+        private void OnEMarksCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            OnDataChanged();
         }
         private void OnDataChanged()
         {

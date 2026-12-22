@@ -127,6 +127,7 @@ namespace ES.Business.ExcelManager
                     var invoiceItem = new InvoiceItemsModel
                     {
                         Product = product,
+                        Code = product.Code,
                         Quantity = HgConvert.ToDecimal(xlWSh.Cells[nextRow, 5].Text, CultureInfo.InvariantCulture),
                         Price = HgConvert.ToDecimal(xlWSh.Cells[nextRow, 6].Text, CultureInfo.InvariantCulture),
                         Note = xlWSh.Cells[nextRow, 8].Text

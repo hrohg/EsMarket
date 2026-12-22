@@ -1,20 +1,19 @@
-﻿using ES.Common.Helpers;
-using ES.Common.ViewModels.Base;
+﻿using ES.Common.ViewModels.Base;
 using ES.Data.Enumerations;
 using ES.Data.Models.Invoices;
 using System;
 using System.ComponentModel;
 using System.Linq;
-using System.Windows.Input;
+using System.Linq.Expressions;
 using System.Xml.Serialization;
 
 namespace ES.Data.Models
 {
     public class InvoiceItemsModel : NotifyPropertyChanged
     {
+        public event InvoiceItemChangedEvent InvoiceItemChanged;
         public delegate void InvoiceItemChangedEvent(InvoiceItemsModel invoiceItem);
         [XmlIgnore]
-        public InvoiceItemChangedEvent InvoiceItemChanged;
 
         #region Invoice items model private properties
         private Guid _id = Guid.NewGuid();
@@ -145,6 +144,7 @@ namespace ES.Data.Models
                 RaisePropertyChanged(() => Quantity);
                 RaisePropertyChanged(() => Amount);
                 RaisePropertyChanged(() => CostAmount);
+                RaisePropertyChanged(() => CostPrice);
                 RaisePropertyChanged(() => IsValid);
                 OnInvoiceItemChanged();
             }
@@ -206,7 +206,7 @@ namespace ES.Data.Models
         public string Note
         {
             get { return _note; }
-            set { _note = value; RaisePropertyChanged(() => Note); }
+            set { _note = value; RaisePropertyChanged(() => Note); OnInvoiceItemChanged(); }
         }
 
         public decimal Percentage { get { return Price.HasValue && Price != 0 ? Product != null ? ((Product.Price ?? 0) - (Price ?? 0)) * 100 / Price.Value : 0 : 100; } }
@@ -248,9 +248,13 @@ namespace ES.Data.Models
         #region Internal methods
         private void OnInvoiceItemChanged()
         {
-            OnPropertyChanged("InvoiceItemsModel");
+            RaisePropertyChanged("InvoiceItemsModel");
+
             var handler = InvoiceItemChanged;
             if (handler != null) handler(this);
+
+            var pHandler = PropertyChanged;
+            if (pHandler != null) pHandler(this, new PropertyChangedEventArgs("InvoiceItemsModel"));
         }
         private void OnAdditionalDataChanged()
         {
@@ -258,11 +262,21 @@ namespace ES.Data.Models
             RaisePropertyChanged(() => IsValid);
             RaisePropertyChanged(() => State);
             RaisePropertyChanged(() => StateDescription);
+
+            OnPropertyChanged(() => AdditionalData);
         }
         #endregion Internal methods
 
         #region INotifyPropertyChanged
         public event PropertyChangedEventHandler PropertyChanged;
+        private void OnPropertyChanged<T>(Expression<Func<T>> propertyExpression)
+        {
+            var memberExpr = propertyExpression.Body as MemberExpression;
+            if (memberExpr == null)
+                throw new ArgumentException("propertyExpression should represent access to a member");
+            string memberName = memberExpr.Member.Name;
+            OnPropertyChanged(memberName);
+        }
         private void OnPropertyChanged(string propertyName)
         {
             PropertyChangedEventHandler handler = PropertyChanged;

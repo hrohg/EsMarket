@@ -25,10 +25,5 @@ namespace ES.DataAccess.Models
         public bool IsEmpty { get; set; }
         public int ModifierId { get; set; }
         public int MemberId { get; set; }
-
-        public LogForProducts()
-        {
-            Id = Guid.NewGuid();
-        }
     }
 }

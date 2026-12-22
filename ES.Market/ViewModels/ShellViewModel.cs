@@ -154,17 +154,20 @@ namespace ES.Market.ViewModels
         {
             get
             {
-                if (_productItemsToolsViewModel == null)
-                {
-                    _productItemsToolsViewModel = new ProductItemsToolsViewModel() { IsActive = true };
-                    _productItemsToolsViewModel.OnManageProduct += OnManageProduct;
-                    _productItemsToolsViewModel.OnProductItemSelected += OnSetProduct;
-                    AddTools<ProductItemsToolsViewModel>(_productItemsToolsViewModel, false);
-                }
+                CreateProductItemsTools();
                 return _productItemsToolsViewModel;
             }
         }
-
+        private void CreateProductItemsTools()
+        {
+            if (_productItemsToolsViewModel == null)
+            {
+                _productItemsToolsViewModel = new ProductItemsToolsViewModel() { IsActive = true };
+                _productItemsToolsViewModel.OnManageProduct += OnManageProduct;
+                _productItemsToolsViewModel.OnProductItemSelected += OnSetProduct;
+                AddTools<ProductItemsToolsViewModel>(_productItemsToolsViewModel, false);
+            }
+        }
         private void OnSetProduct(ProductItemModel productitem)
         {
             var vm = Documents.FirstOrDefault(s => s.IsSelected) as InvoiceViewModel; //Documents.OfType<InvoiceViewModel>().FirstOrDefault();
@@ -474,6 +477,11 @@ namespace ES.Market.ViewModels
             }
             vm.IsActive = true;
             vm.IsSelected = true;
+
+            if (vm is InvoiceViewModel)
+            {
+                CreateProductItemsTools();
+            }
         }
 
         private void OnRemoveDocument(PaneViewModel vm)
@@ -1360,11 +1368,10 @@ namespace ES.Market.ViewModels
                 case EcrExecuiteActions.GetDepsList:
                     break;
                 case EcrExecuiteActions.GetEcrDateTime:
-                    break;
                 case EcrExecuiteActions.PrintBlankTicket:
-                    break;
                 case EcrExecuiteActions.GetPaymentSystems:
-                    break;
+                case EcrExecuiteActions.CheckEmark:
+                    return true;
                 default:
                     break;
             }
@@ -1382,7 +1389,8 @@ namespace ES.Market.ViewModels
                 switch (actionMode)
                 {
                     case EcrExecuiteActions.CheckConnection:
-                        message = ecServer.TryConnection() ? new MessageModel("ՀԴՄ կապի ստուգումն իրականացել է հաջողությամբ:" + ecServer.Result.Description, MessageTypeEnum.Success) : new MessageModel("ՀԴՄ կապի ստուգումը ձախողվել է:", MessageTypeEnum.Warning);
+                        // TryConnection does not set Result: it is null or belongs to the previous operation
+                        message = ecServer.TryConnection() ? new MessageModel("ՀԴՄ կապի ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ կապի ստուգումը ձախողվել է:", MessageTypeEnum.Warning);
                         ApplicationManager.Instance.SetProgressValue("updateing", 100);
                         break;
                     case EcrExecuiteActions.OperatorLogin:
@@ -1391,7 +1399,15 @@ namespace ES.Market.ViewModels
                         break;
                     case EcrExecuiteActions.PrintReturnTicket:
                         ApplicationManager.Instance.SetProgressValue("updateing", 100);
-                        ecServer.PrintReceiptReturnTicket(new Action<string>((s) => MessageManager.OnMessage(s)));
+                        // DLL-ի պատուհանը (ամբողջական և մասնակի վերադարձ) մոդալ է. արդյունքը Result-ում է, երբ պատուհանը փակվում է։
+                        // Չեղարկման դեպքում հաղորդագրություն չենք ցուցադրում
+                        ecServer.PrintReceiptReturnTicket();
+                        if (ecServer.Result != null && ecServer.Result.Code != EcrResponse.ResponseCodes.CanceledByUser)
+                        {
+                            message = ecServer.Result.Code == EcrResponse.ResponseCodes.Ok
+                                ? new MessageModel("ՀԴՄ վերադարձի կտրոնի տպումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success)
+                                : new MessageModel("ՀԴՄ վերադարձի կտրոնի տպումը ձախողվել է:" + string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code), MessageTypeEnum.Warning);
+                        }
 
                         //var resoult = MessageManager.ShowMessage("Դուք ցանկանու՞մ եք վերադարձնել ՀԴՄ կտրոնն ամբողջությամբ:", "ՀԴՄ կտրոնի վերադարձ", MessageBoxButton.YesNo, MessageBoxImage.Question);
                         //if (resoult == MessageBoxResult.Yes)
@@ -1413,11 +1429,11 @@ namespace ES.Market.ViewModels
                         ApplicationManager.Instance.SetProgressValue("updateing", 100);
                         break;
                     case EcrExecuiteActions.PrintReportX:
-                        message = ecServer.GetReport(ReportType.X) ? new MessageModel("ՀԴՄ X հաշվետվության տպումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ X հաշվետվության տպումը ձախողվել է:" + string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code), MessageTypeEnum.Warning);
+                        message = PrintEcrReport(ecServer, ReportType.X);
                         ApplicationManager.Instance.SetProgressValue("updateing", 100);
                         break;
                     case EcrExecuiteActions.PrintReportZ:
-                        message = ecServer.GetReport(ReportType.Z) ? new MessageModel("ՀԴՄ Z հաշվետվության տպումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ Z հաշվետվության տպումը ձախողվել է:" + string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code), MessageTypeEnum.Warning);
+                        message = PrintEcrReport(ecServer, ReportType.Z);
                         ApplicationManager.Instance.SetProgressValue("updateing", 100);
                         break;
                     case EcrExecuiteActions.CheckEcrConnection:
@@ -1467,7 +1483,7 @@ namespace ES.Market.ViewModels
                     case EcrExecuiteActions.CashWithdrawal:
                         var partner = SelectItemsManager.SelectPartner();
                         if (partner == null) break;
-                        var amountForm = new Ecr.Manager.WinForm.Controls.InputForm("Վերադարձվող գումար");
+                        var amountForm = new Ecr.Manager.WinForm.Controls.InputForm("Կանխավճարի վերադարձ");
                         if (amountForm.ShowDialog() != DialogResult.OK) break;
                         if (ecServer.SetCashWithdrawal(HgConvert.ToDouble(amountForm.TicketValue), partner.FullName))
                             MessageManager.OnMessage("Կանխավճարի վերադարձն իրականացել է հաջողությամբ:", MessageTypeEnum.Success);
@@ -1479,9 +1495,9 @@ namespace ES.Market.ViewModels
                     case EcrExecuiteActions.CashIn:
                         var cashInPartner = SelectItemsManager.SelectPartner();
                         if (cashInPartner == null) break;
-                        var cashInAmountForm = new Ecr.Manager.WinForm.Controls.InputForm("Կանխավճար");
+                        var cashInAmountForm = new Ecr.Manager.WinForm.Controls.InputForm("Կանխավճարի ստացում");
                         if (cashInAmountForm.ShowDialog() != DialogResult.OK) break;
-                        if (ecServer.SetCashWithdrawal(HgConvert.ToDouble(cashInAmountForm.TicketValue), cashInPartner.FullName))
+                        if (ecServer.SetCashReceipt(HgConvert.ToDouble(cashInAmountForm.TicketValue), cashInPartner.FullName))
                             MessageManager.OnMessage("Կանխավճարի կտրոնի տպումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success);
                         else
                             MessageManager.OnMessage("Կանխավճարի կտրոնի տպումը ձախողվել է:" + string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code), MessageTypeEnum.Warning);
@@ -1493,8 +1509,23 @@ namespace ES.Market.ViewModels
                     case EcrExecuiteActions.GetDepsList:
                         break;
                     case EcrExecuiteActions.GetEcrDateTime:
+                        var ecrDateTime = ecServer.GetEcrDateTime();
+                        message = !string.IsNullOrEmpty(ecrDateTime)
+                            ? new MessageModel("ՀԴՄ ամսաթիվ և ժամ: " + ecrDateTime, MessageTypeEnum.Information)
+                            : new MessageModel("ՀԴՄ ամսաթվի ստացումը ձախողվել է:" + string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code), MessageTypeEnum.Warning);
                         break;
                     case EcrExecuiteActions.PrintBlankTicket:
+                        ecServer.PrintBlankTicket();
+                        message = ecServer.Result != null && ecServer.Result.Code == EcrResponse.ResponseCodes.Ok
+                            ? new MessageModel("ՀԴՄ դատարկ կտրոնի տպումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success)
+                            : new MessageModel("ՀԴՄ դատարկ կտրոնի տպումը ձախողվել է:" + (ecServer.Result != null ? string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code) : string.Empty), MessageTypeEnum.Warning);
+                        break;
+                    case EcrExecuiteActions.CheckEmark:
+                        var emark = Ecr.Manager.Helpers.MarkHelper.ReadEmark("Մուտքագրել ստուգվող ապրանքի նույնականացման կոդը (e-mark):", null);
+                        if (string.IsNullOrWhiteSpace(emark)) break;
+                        message = ecServer.CheckEmark(emark)
+                            ? new MessageModel("Նույնականացման կոդը վավեր է:", MessageTypeEnum.Success)
+                            : new MessageModel("Նույնականացման կոդի ստուգումը ձախողվել է:" + string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code), MessageTypeEnum.Warning);
                         break;
                     case EcrExecuiteActions.SyncEcr:
                         if (ecServer.EcrSyncronization())
@@ -1503,6 +1534,14 @@ namespace ES.Market.ViewModels
                             MessageManager.OnMessage("ՀԴՄ համաժամանակեցումը ձախողվել է:" + string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code), MessageTypeEnum.Warning);
                         break;
                     case EcrExecuiteActions.GetPaymentSystems:
+                        var paymentSystems = ecServer.GetPaymentSystems();
+                        // On failure the DLL returns an empty list, so the result code is checked
+                        if (paymentSystems == null || ecServer.Result == null || ecServer.Result.Code != EcrResponse.ResponseCodes.Ok)
+                            message = new MessageModel("ՀԴՄ վճարային համակարգերի ստացումը ձախողվել է:" + (ecServer.Result != null ? string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code) : string.Empty), MessageTypeEnum.Warning);
+                        else if (paymentSystems.Count == 0)
+                            message = new MessageModel(EcrManager.NoPaymentSystemsMessage, MessageTypeEnum.Warning);
+                        else
+                            message = new MessageModel("ՀԴՄ վճարային համակարգեր: " + string.Join(", ", paymentSystems.Select(s => string.Format("{0} ({1})", s.name, s.code))), MessageTypeEnum.Information);
                         break;
                     default:
                         message = null;
@@ -1563,6 +1602,27 @@ namespace ES.Market.ViewModels
             MessageManager.ShowMessage(cashDeskContent, title, MessageBoxImage.Information);
         }
 
+        /// <summary>
+        /// Prints ECR X/Z report. The DLL asks for the period itself; when the user cancels that dialog
+        /// the DLL shows its own message, so null is returned (no second message).
+        /// </summary>
+        private static MessageModel PrintEcrReport(Ecr.Manager.Interfaces.IEcrManager ecServer, ReportType reportType)
+        {
+            var previousResult = ecServer.Result;
+            if (ecServer.GetReport(reportType))
+            {
+                return new MessageModel(string.Format("ՀԴՄ {0} հաշվետվության տպումն իրականացել է հաջողությամբ:", reportType), MessageTypeEnum.Success);
+            }
+            var result = ecServer.Result;
+            // Canceled by user: the current DLL does not update Result on cancel (it stays null or the previous
+            // operation's result); a newer DLL sets CanceledByUser.
+            if (result == null || ReferenceEquals(result, previousResult) || result.Code == EcrResponse.ResponseCodes.CanceledByUser)
+            {
+                return null;
+            }
+            return new MessageModel(string.Format("ՀԴՄ {0} հաշվետվության տպումը ձախողվել է: {1} ({2})", reportType, result.Description, result.Code), MessageTypeEnum.Warning);
+        }
+
         private void OnExecuteEcrAction(object o)
         {
             var td = new Thread(() => { ExecuteEcrAction(o); });
@@ -1570,9 +1630,108 @@ namespace ES.Market.ViewModels
             td.Start();
         }
 
+        /// <summary>Opens the DLL prepayment return window (it is modal and needs an STA thread)</summary>
+        private void OnPrintPrepaymentReturn(object o)
+        {
+            var td = new Thread(() =>
+            {
+                try
+                {
+                    var ecServer = EcrManager.EcrServer;
+                    var response = ecServer.PrintPrepaymentReturnTicket(0, null);
+                    var result = ecServer.Result;
+                    if (response != null)
+                    {
+                        MessageManager.OnMessage(string.Format("ՀԴՄ կանխավճարի վերադարձի կտրոնի տպումն իրականացել է հաջողությամբ: {0}", response.Rseq), MessageTypeEnum.Success);
+                    }
+                    else if (result != null && result.Code != EcrResponse.ResponseCodes.CanceledByUser)
+                    {
+                        MessageManager.OnMessage(string.Format("ՀԴՄ կանխավճարի վերադարձը ձախողվել է: {0} ({1})", result.Description, result.Code), MessageTypeEnum.Warning);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageManager.OnMessage(ex.ToString());
+                }
+            });
+            td.SetApartmentState(ApartmentState.STA);
+            td.Start();
+        }
+
         private void OnAboutEcr(object o)
         {
-            MessageBox.Show("ՀԴՄ ծրագրային ապահովում \nԹողարկում: 1.06 \nՊրոտոկոլ: v0.6 \nՏեխնիկական հարցերով դիմել: support@ess.am", "ՀԴՄ տեխնիական օգնություն", MessageBoxButton.OK, MessageBoxImage.Information);
+            string version, about;
+            try
+            {
+                var adapter = new CashReg.Adapters.EcrConnectionAdapter(new EcrSettings(), null, null);
+                try
+                {
+                    version = adapter.Version;
+                    about = adapter.About;
+                }
+                finally { adapter.Dispose(); }
+            }
+            catch (Exception ex)
+            {
+                version = "սխալ՝ " + ex.Message;
+                about = string.Empty;
+            }
+            MessageBox.Show($"ՀԴՄ ծրագրային ապահովում \nԹողարկում: {version} \n{about}\n", "ՀԴՄ տեխնիական օգնություն", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private static string GetEcrApiVersion()
+        {
+            try
+            {
+                var adapter = new CashReg.Adapters.EcrConnectionAdapter(new EcrSettings(), null, null);
+                try { return adapter.Version; }
+                finally { adapter.Dispose(); }
+            }
+            catch (Exception ex)
+            {
+                return "սխալ՝ " + ex.Message;
+            }
+        }
+
+        private static readonly string[] EcrDllNames = { "CashReg", "Ecr.Manager", "TaxServiceInvoices", "TaxService.Manager" };
+
+        /// <summary>Only for Admin or Moderator (IsInRole(Moderator) includes Admin).</summary>
+        private bool CanCheckEcrDllVersions(object o)
+        {
+            return ApplicationManager.IsInRole(UserRoleEnum.Moderator);
+        }
+
+        private void OnCheckEcrDllVersions(object o)
+        {
+            var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            var loaded = AppDomain.CurrentDomain.GetAssemblies();
+            var lines = new List<string> { "ՀԴՄ API տարբերակ: " + GetEcrApiVersion() };
+            foreach (var name in EcrDllNames)
+            {
+                var path = Path.Combine(baseDir, name + ".dll");
+                if (!File.Exists(path))
+                {
+                    lines.Add(string.Format("{0}: ֆայլը չի գտնվել", name));
+                    continue;
+                }
+                try
+                {
+                    var fileVersion = AssemblyName.GetAssemblyName(path).Version;
+                    var fileInfo = FileVersionInfo.GetVersionInfo(path);
+                    var line = string.Format("{0}: {1} (ֆայլ՝ {2}, {3:dd.MM.yyyy HH:mm})", name, fileVersion, fileInfo.FileVersion, File.GetLastWriteTime(path));
+                    var loadedAssembly = loaded.FirstOrDefault(a => string.Equals(a.GetName().Name, name, StringComparison.OrdinalIgnoreCase));
+                    if (loadedAssembly != null && loadedAssembly.GetName().Version != fileVersion)
+                    {
+                        line += string.Format("\n    ⚠ Բեռնված է {0} տարբերակը, պահանջվում է ծրագրի վերագործարկում", loadedAssembly.GetName().Version);
+                    }
+                    lines.Add(line);
+                }
+                catch (Exception ex)
+                {
+                    lines.Add(string.Format("{0}: սխալ՝ {1}", name, ex.Message));
+                }
+            }
+            MessageBox.Show(string.Join("\n\n", lines), "ՀԴՄ DLL-ների տարբերակներ", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         #endregion
@@ -2336,6 +2495,14 @@ namespace ES.Market.ViewModels
         public ICommand AboutEcrCommand
         {
             get { return new RelayCommand(OnAboutEcr); }
+        }
+        public ICommand PrintPrepaymentReturnCommand
+        {
+            get { return new RelayCommand(OnPrintPrepaymentReturn); }
+        }
+        public ICommand CheckEcrDllVersionsCommand
+        {
+            get { return new RelayCommand(OnCheckEcrDllVersions, CanCheckEcrDllVersions); }
         }
         #endregion Ecr commands
 

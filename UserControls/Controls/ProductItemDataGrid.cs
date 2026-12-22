@@ -8,6 +8,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using ES.Data.Models;
 
 namespace UserControls.Controls
@@ -41,8 +42,8 @@ namespace UserControls.Controls
                     {
                         Header = value.Header,
                         //Binding = new Binding("StockProducts") { ConverterParameter = value.Name, Converter = new StockProductsConverter() },
-                        Binding = new Binding(value.BindingText) { ConverterParameter = value.ConverterParameter, Converter = value.Converter, Mode = BindingMode.OneWay },
-                        CustomSort = new StockProductsCustomSort() { Key = value.SortKey },
+                        Binding = new Binding(value.BindingText) {StringFormat = value.StringFormat, ConverterParameter = value.ConverterParameter, Converter = value.Converter, Mode = BindingMode.OneWay },
+                        CustomSort = value.CustomSort,  //new StockProductsCustomSort() { Key = value.SortKey },
                         CanUserSort = value.CanSort,
                         IsReadOnly = true
                     };
@@ -58,30 +59,36 @@ namespace UserControls.Controls
                 return;
             }
 
-            ListCollectionView view = (ListCollectionView)CollectionViewSource.GetDefaultView(this.ItemsSource);
-
             var customSort = ((SortableDataGridTextColumn)eventArgs.Column).CustomSort;
-            customSort.SortDirection = eventArgs.Column.SortDirection ?? ListSortDirection.Ascending;
 
-            var sortDirection = customSort.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
-            view.CustomSort = customSort;
-            eventArgs.Column.SortDirection = sortDirection;
-            view.SortDescriptions.Add(new SortDescription(((SortableDataGridTextColumn)eventArgs.Column).Header.ToString(), sortDirection));
-            //eventArgs.Handled = true;
-            base.OnSorting(eventArgs);
+            if (customSort != null)
+            {
+                ListCollectionView view = (ListCollectionView)CollectionViewSource.GetDefaultView(this.ItemsSource);
+                customSort.SortDirection = eventArgs.Column.SortDirection ?? ListSortDirection.Ascending;
+                view.CustomSort = customSort;
+                var sortDirection = customSort.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+                eventArgs.Column.SortDirection = sortDirection;
+                //view.SortDescriptions.Add(new SortDescription(((SortableDataGridTextColumn)eventArgs.Column).Header.ToString(), sortDirection));
+                eventArgs.Handled = true;
+            }
+            else
+            {
+                base.OnSorting(eventArgs);
+            }
         }
-
-
     }
     public class ProductDataGridColumnHeaderMetadata
     {
         public string Header { get; set; }
         public string BindingText { get; set; }
+        public string StringFormat { get; set; } = string.Empty;
         public bool CanSort { get; set; }
         public string SortKey { get; set; }
 
-        public IValueConverter Converter { get; set; }
+        public CustomSort CustomSort { get; set; }
         public object ConverterParameter { get; set; }
+        public IValueConverter Converter { get; set; }
+        public ICommand SortCommand { get; set; }
     }
     public class SortableDataGridTextColumn : DataGridTextColumn
     {
@@ -136,8 +143,8 @@ namespace UserControls.Controls
             var yVal = y as ProductOrderModel;
             if (xVal == null) return 0;
             if (yVal == null) return 0;
-            var xValQ = xVal.StockProducts.Where(s => s.Stock.Name == Key).Select(s => s.Quantity).FirstOrDefault();
-            var yValQ = yVal.StockProducts.Where(s => s.Stock.Name == Key).Select(s => s.Quantity).FirstOrDefault();
+            var xValQ = xVal.StockProducts.Where(s => s.Stock.Id.ToString() == Key).Select(s => s.Quantity).FirstOrDefault();
+            var yValQ = yVal.StockProducts.Where(s => s.Stock.Id.ToString() == Key).Select(s => s.Quantity).FirstOrDefault();
             return xValQ == yValQ ? 0 : Direction * (xValQ > yValQ ? 1 : -1);
         }
     }

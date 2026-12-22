@@ -9,6 +9,7 @@ using ES.Common.Models;
 using ES.Data.Enumerations;
 using ES.Data.Helper;
 using ES.Data.Models;
+using ES.Data.Models.Invoices;
 using ES.Data.Models.Reports;
 using ES.DataAccess.Models;
 using EsMarket.SharedData.Models;
@@ -21,6 +22,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Transactions;
 using System.Windows;
 using System.Xml.Linq;
@@ -210,33 +212,64 @@ namespace ES.Business.Managers
             };
         }
 
-        private static InvoiceItemsModel ConvertInvoiceItem(InvoiceItems item, List<ProductModel> products,
-            List<ProductItemModel> productItems)
+        //private static InvoiceItemsModel ConvertInvoiceItem(InvoiceItems item, List<ProductModel> products,
+        //    List<ProductItemModel> productItems)
+        //{
+        //    if (item == null) return null;
+        //    return new InvoiceItemsModel
+        //    {
+        //        Id = item.Id,
+        //        InvoiceId = item.InvoiceId,
+        //        ProductId = item.ProductId,
+        //        DisplayOrder = item.DisplayOrder ?? 0,
+        //        Product = products.SingleOrDefault(s => s.Id == item.ProductId),
+        //        ProductItemId = item.ProductItemId,
+        //        StockId = item.StockId,
+        //        Code = item.Code,
+        //        Description = item.Description,
+        //        Quantity = item.Quantity,
+        //        Discount = item.Discount,
+        //        Price = item.Price,
+        //        CostPrice = item.CostPrice,
+        //        Note = item.Note
+        //    };
+        //}
+
+        private class ItemNoteData
         {
-            if (item == null) return null;
-            return new InvoiceItemsModel
+            public string Note { get; set; }
+            public InvoiceItemAdditionalData AdditionalData { get; set; }
+        }
+        private static ItemNoteData ParseNote(string note)
+        {
+            if (string.IsNullOrWhiteSpace(note))
+                return new ItemNoteData();
+
+            try
             {
-                Id = item.Id,
-                InvoiceId = item.InvoiceId,
-                ProductId = item.ProductId,
-                DisplayOrder = item.DisplayOrder ?? 0,
-                Product = products.SingleOrDefault(s => s.Id == item.ProductId),
-                ProductItemId = item.ProductItemId,
-                StockId = item.StockId,
-                Code = item.Code,
-                Description = item.Description,
-                Quantity = item.Quantity,
-                Discount = item.Discount,
-                Price = item.Price,
-                CostPrice = item.CostPrice,
-                Note = item.Note
+                var result = JsonSerializer.Deserialize<ItemNoteData>(note);
+
+                if (result != null)
+                    return result;
+            }
+            catch (JsonException)
+            {
+                // Old note: plain text
+            }
+
+            return new ItemNoteData
+            {
+                Note = note,
+                AdditionalData = new InvoiceItemAdditionalData()
             };
         }
-
         private static InvoiceItemsModel Convert(InvoiceItems item)
         {
             if (item == null) return null;
             //var products = ProductsManager.GetProducts();
+
+            var additonalData = ParseNote(item.Note);
+
             return new InvoiceItemsModel
             {
                 Id = item.Id,
@@ -253,13 +286,17 @@ namespace ES.Business.Managers
                 Discount = item.Discount,
                 Price = item.Price,
                 CostPrice = item.CostPrice,
-                Note = item.Note
+                Note = additonalData?.Note,
+                AdditionalData = additonalData?.AdditionalData ?? new InvoiceItemAdditionalData()
             };
         }
         private static InvoiceItemsModel ConvertToInvoiceItem(InvoiceItems item)
         {
             if (item == null) return null;
             //var products = ProductsManager.GetProducts();
+
+            var additonalData = ParseNote(item.Note);
+
             return new InvoiceItemsModel
             {
                 Id = item.Id,
@@ -276,13 +313,17 @@ namespace ES.Business.Managers
                 Discount = item.Discount,
                 Price = item.Price,
                 CostPrice = item.CostPrice,
-                Note = item.Note
+                Note = additonalData?.Note,
+                AdditionalData = additonalData?.AdditionalData ?? new InvoiceItemAdditionalData()
             };
         }
 
         private static InvoiceItemsModel ConvertLite(InvoiceItems item)
         {
             if (item == null) return null;
+
+            var additonalData = ParseNote(item.Note);
+
             return new InvoiceItemsModel
             {
                 Id = item.Id,
@@ -300,13 +341,22 @@ namespace ES.Business.Managers
                 Discount = item.Discount,
                 Price = item.Price,
                 CostPrice = item.CostPrice,
-                Note = item.Note
+                Note = additonalData?.Note,
+                AdditionalData = additonalData?.AdditionalData ?? new InvoiceItemAdditionalData()
             };
         }
 
         private static InvoiceItems Convert(InvoiceItemsModel item)
         {
             if (item == null) return null;
+
+            var additionalDataNote = string.IsNullOrEmpty(item.Note) && item.AdditionalData == null ? null :
+                JsonSerializer.Serialize(new ItemNoteData
+                {
+                    Note = item.Note,
+                    AdditionalData = item.AdditionalData ?? new InvoiceItemAdditionalData()
+                });
+
             return new InvoiceItems
             {
                 Id = item.Id,
@@ -321,7 +371,7 @@ namespace ES.Business.Managers
                 Price = item.Price,
                 CostPrice = item.CostPrice,
                 Discount = item.HasDiscount ? item.Discount : null,
-                Note = item.Note
+                Note = additionalDataNote
             };
         }
 
@@ -461,7 +511,7 @@ namespace ES.Business.Managers
                     {
                         items = items.Where(s => !((bool)isDraft ^ (s.ApproveDate == null)));
                     }
-                    items = items.OrderByDescending(s => s.CreateDate).ThenBy(s => s.ApproveDate);
+                    items = items.OrderByDescending(s => s.ApproveDate).ThenBy(s => s.CreateDate);
                     //var itemsCount = items.Count();
                     //maxCount = maxCount ?? 100000;
                     //maxCount = Math.Min(itemsCount, (int)maxCount);
@@ -801,6 +851,7 @@ namespace ES.Business.Managers
                                 exInvoiceItem.CostPrice = exItem.CostPrice;
                                 exInvoiceItem.Price = exItem.Price;
                                 exInvoiceItem.Discount = exItem.Discount;
+                                exInvoiceItem.Note = exItem.Note;
                             }
                             else
                             {
@@ -1895,6 +1946,9 @@ namespace ES.Business.Managers
                                 }
                                 costPrice += (newInvoiceItem.CostPrice ?? 0) * (decimal)newInvoiceItem.Quantity;
                             }
+
+                            exInvoiceItem.Note = exItem.Note;
+
                             invoiceItems.RemoveAt(invoiceItems.IndexOf(exItem));
                         }
                         else
@@ -2210,7 +2264,7 @@ namespace ES.Business.Managers
                     {
                         if (exPartner.Debit > exPartner.MaxDebit)
                         {
-                            MessageManager.OnMessage(String.Format("Ապրանքագիր:{0} Գնորդի ({1}) դեբիտորական պարտքը սահմանվածից մեծ է:", invoice.InvoiceNumber, exPartner.FullName));
+                            MessageManager.OnMessage($"Ապրանքագիր:{invoice.InvoiceNumber} Գնորդի ({exPartner.FullName}) դեբիտորական պարտքը սահմանվածից մեծ է:");
                             return null;
                         }
                         db.SaveChanges();
@@ -2220,7 +2274,7 @@ namespace ES.Business.Managers
                     }
                     catch (Exception ex)
                     {
-                        MessageManager.OnMessage(string.Format("Exception on approving sale invoice: {0}", ex));
+                        MessageManager.OnMessage($"Exception on approving sale invoice: {ex}");
                         invoice.ApproveDate = null;
                         return null;
                     }
@@ -3423,6 +3477,12 @@ namespace ES.Business.Managers
                             Notes = xp.x.Invoices.Notes
                         }
                     }).ToList();
+                    foreach (var item in items)
+                    {
+                        var noteData = ParseNote(item.Note);
+                        item.Note = noteData?.Note;
+                        item.AdditionalData = noteData?.AdditionalData ?? new InvoiceItemAdditionalData();
+                    }
                     return new FinanceReportModel() { InvocieItems = items, ProductResidues = productResidue };
                 }
             }
@@ -4296,7 +4356,7 @@ namespace ES.Business.Managers
                                      .Select(s => new EsGoodInfo
                                      {
                                          Code = s.First().Code,
-                                         HcdCs = s.First().Product.HcdCs,                                         
+                                         HcdCs = s.First().Product.HcdCs,
                                          Description = s.First().Description,
                                          Unit = s.First().Mu,
                                          Quantity = s.Sum(t => t.Quantity ?? 0),

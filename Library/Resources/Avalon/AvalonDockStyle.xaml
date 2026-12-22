@@ -480,8 +480,8 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" x:Name="DocumentText" Text="{Binding DataContext.Content.Title, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource TabItemForegroundBrush}" />
-                    <TextBlock Grid.Column="1" x:Name="ModificationFlag" Text="*" Foreground="Red" Visibility="Hidden"/>
+                    <TextBlock Grid.Column="0" x:Name="DocumentText" Text="{Binding DataContext.Content.Title, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource TabItemForegroundBrush}" FontSize="{DynamicResource TabHeaderFontSize}" />
+                    <TextBlock Grid.Column="1" x:Name="ModificationFlag" Text="*" Foreground="Red" Visibility="Hidden" FontSize="{DynamicResource TabHeaderFontSize}"/>
                 </Grid>
                 <Button Style="{StaticResource CloseButtonStyle}" 
                         Command="{Binding DataContext.Content.CloseCommand, RelativeSource={RelativeSource TemplatedParent}}"
@@ -505,7 +505,7 @@
                 <ColumnDefinition/>
             </Grid.ColumnDefinitions>
             <Image x:Name="icon" Source="{Binding IconSource, Converter={StaticResource NullToDoNothingConverter}}" Stretch="Uniform"/>
-            <TextBlock x:Name="title" Margin="4,0,0,0" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Grid.Column="1"/>
+            <TextBlock x:Name="title" Margin="4,0,0,0" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Grid.Column="1" FontSize="{DynamicResource TabHeaderFontSize}"/>
         </Grid>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding IconSource}" Value="{x:Null}">

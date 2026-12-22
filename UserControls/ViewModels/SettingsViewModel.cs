@@ -145,6 +145,22 @@ namespace UserControls.ViewModels
         public bool NotifyAboutIncomingInvoices { get { return _settings.MemberSettings.NotifyAboutIncomingInvoices; } set { _settings.MemberSettings.NotifyAboutIncomingInvoices = value; RaisePropertyChanged("NotifyAboutIncomingInvoices"); } }
         public bool UseUnicCode { get { return _settings.MemberSettings.UseUnicCode; } set { _settings.MemberSettings.UseUnicCode = value; RaisePropertyChanged("UseShortCode"); } }
 
+        #region Font size
+        public List<KeyValuePair<ApplicationFontSize, string>> FontSizes
+        {
+            get
+            {
+                return new List<KeyValuePair<ApplicationFontSize, string>>
+                {
+                    new KeyValuePair<ApplicationFontSize, string>(ApplicationFontSize.Small, "Փոքր"),
+                    new KeyValuePair<ApplicationFontSize, string>(ApplicationFontSize.Standard, "Ստանդարտ"),
+                    new KeyValuePair<ApplicationFontSize, string>(ApplicationFontSize.Large, "Մեծ")
+                };
+            }
+        }
+        public ApplicationFontSize FontSize { get { return _settings.MemberSettings.FontSize; } set { _settings.MemberSettings.FontSize = value; RaisePropertyChanged("FontSize"); } }
+        #endregion Font size
+
         #region Brunch settings
         public ObservableCollection<BranchModel> Branches { get; set; }
 
@@ -237,6 +253,56 @@ namespace UserControls.ViewModels
 
         [XmlIgnore]
         public bool IsEcrActivated { get { return Settings.MemberSettings.IsEcrActivated; } set { Settings.MemberSettings.IsEcrActivated = value; RaisePropertyChanged("IsEcrActivated"); } }
+
+        /// <summary>Receipt header, footer and logo: common for all ECRs, sent to the selected ECR on save</summary>
+        [XmlIgnore]
+        public List<EcrReceiptLine> EcrReceiptHeaders { get { return Settings.MemberSettings.EcrReceiptHeaders; } }
+        [XmlIgnore]
+        public List<EcrReceiptLine> EcrReceiptFooters { get { return Settings.MemberSettings.EcrReceiptFooters; } }
+        [XmlIgnore]
+        public string EcrReceiptLogoPath
+        {
+            get { return Settings.MemberSettings.EcrReceiptLogoPath; }
+            set { Settings.MemberSettings.EcrReceiptLogoPath = value; RaisePropertyChanged("EcrReceiptLogoPath"); }
+        }
+
+        /// <summary>ECR log on/off; applied after the settings are saved.</summary>
+        [XmlIgnore]
+        public bool IsEcrLogEnabled { get { return Settings.MemberSettings.IsEcrLogEnabled; } set { Settings.MemberSettings.IsEcrLogEnabled = value; RaisePropertyChanged("IsEcrLogEnabled"); } }
+
+        private string _invalidEcrLogDirectory;
+        private string _ecrLogDirectoryError;
+
+        /// <summary>
+        /// Folder of the ECR log files. A wrong path stays in the text box with <see cref="EcrLogDirectoryError"/> and is not
+        /// taken into the settings; an empty text returns to the default folder.
+        /// </summary>
+        [XmlIgnore]
+        public string EcrLogDirectory
+        {
+            get
+            {
+                if (_invalidEcrLogDirectory != null) return _invalidEcrLogDirectory;
+                return string.IsNullOrEmpty(Settings.MemberSettings.EcrLogDirectory) ? EcrManager.DefaultEcrLogDirectory : Settings.MemberSettings.EcrLogDirectory;
+            }
+            set
+            {
+                string directory = null;
+                var error = string.IsNullOrWhiteSpace(value) ? null : EcrManager.CheckLogDirectory(value, out directory);
+                _invalidEcrLogDirectory = error != null ? value : null;
+                if (error == null)
+                    Settings.MemberSettings.EcrLogDirectory = string.Equals(directory, EcrManager.DefaultEcrLogDirectory, StringComparison.OrdinalIgnoreCase) ? null : directory;
+                EcrLogDirectoryError = error;
+                RaisePropertyChanged("EcrLogDirectory");
+            }
+        }
+
+        [XmlIgnore]
+        public string EcrLogDirectoryError
+        {
+            get { return _ecrLogDirectoryError; }
+            private set { _ecrLogDirectoryError = value; RaisePropertyChanged("EcrLogDirectoryError"); }
+        }
 
         #endregion Sale
 
@@ -526,6 +592,13 @@ namespace UserControls.ViewModels
         public ICommand SaveCommand { get { return _saveCommand ?? (_saveCommand = new RelayCommand(OnSave)); } }
         private void OnSave(object obj)
         {
+            if (_invalidEcrLogDirectory == null) EcrLogDirectoryError = IsEcrLogEnabled ? EcrManager.PrepareLogDirectory(EcrLogDirectory) : null;
+            if (EcrLogDirectoryError != null)
+            {
+                MessageManager.OnMessage(string.Format("Կարգավորումները չեն գրանցվել: Ուղղեք ՀԴՄ սխալների գրանցամատյանի պանակի հասցեն ({0}): {1}", EcrLogDirectory, EcrLogDirectoryError), MessageTypeEnum.Warning);
+                return;
+            }
+
             //General
             _settings.MemberSettings.ActiveLablePrinter = LablePrinters.Where(s => s.IsChecked).Select(s => (string)s.Value).SingleOrDefault();
             _settings.MemberSettings.ActiveCashDeskPrinter = CashDeskPrinters.Where(s => s.IsChecked).Select(s => (string)s.Value).SingleOrDefault();
@@ -553,13 +626,20 @@ namespace UserControls.ViewModels
 
             RaisePropertyChanged(()=> BackupCommand);
 
+            // Saving reloads the settings and resets the selection
+            var selectedEcr = SelectedSavedEcr;
             if (Settings.Save())
             {
                 Settings.LoadMemberSettings();
                 ApplicationManager.Settings.Reload();
+                EcrManager.ApplyLogSettings(_settings.MemberSettings.IsEcrLogEnabled, _settings.MemberSettings.EcrLogDirectory);
                 RaisePropertyChanged("EcrSettings");
+                RaisePropertyChanged("EcrReceiptHeaders");
+                RaisePropertyChanged("EcrReceiptFooters");
+                RaisePropertyChanged("EcrReceiptLogoPath");
                 SelectedEcrSettings = new EcrConfig();
                 MessageManager.OnMessage("Կարգավորումների գրանցումն իրականացել է հաջողությամբ:");
+                if (selectedEcr != null) SendReceiptLayout(selectedEcr);
             }
             else
             {
@@ -582,6 +662,8 @@ namespace UserControls.ViewModels
                     break;
                 case EcrExecuiteActions.GetOperatorsList:
                 case EcrExecuiteActions.GetDepsList:
+                case EcrExecuiteActions.GetPaymentSystems:
+                    return HasEcrLoginData;
                 case EcrExecuiteActions.GetOperatorsAndDepList:
                     return EcrSettings != null && !string.IsNullOrEmpty(SelectedEcrSettings.Ip) && SelectedEcrSettings.Port > 0;
                 case EcrExecuiteActions.CheckEcrConnection:
@@ -619,6 +701,59 @@ namespace UserControls.ViewModels
             }
             return false;
         }
+
+        private bool HasEcrLoginData
+        {
+            get
+            {
+                return EcrSettings != null && !string.IsNullOrEmpty(SelectedEcrSettings.Ip) && SelectedEcrSettings.Port > 0 &&
+                       SelectedEcrSettings.EcrCashier != null && !string.IsNullOrEmpty(SelectedEcrSettings.EcrCashier.Pin);
+            }
+        }
+
+        private ICommand _browseEcrLogoCommand;
+        public ICommand BrowseEcrLogoCommand { get { return _browseEcrLogoCommand ?? (_browseEcrLogoCommand = new RelayCommand(OnBrowseEcrLogo)); } }
+        private void OnBrowseEcrLogo(object o)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "ՀԴՄ կտրոնի լոգո",
+                Filter = "BMP (16 գույն)|*.bmp",
+                CheckFileExists = true
+            };
+            if (!string.IsNullOrEmpty(EcrReceiptLogoPath))
+            {
+                var dir = Path.GetDirectoryName(EcrReceiptLogoPath);
+                if (Directory.Exists(dir)) dialog.InitialDirectory = dir;
+            }
+            if (dialog.ShowDialog() != true) return;
+            EcrReceiptLogoPath = dialog.FileName;
+        }
+
+        private ICommand _browseEcrLogDirectoryCommand;
+        public ICommand BrowseEcrLogDirectoryCommand { get { return _browseEcrLogDirectoryCommand ?? (_browseEcrLogDirectoryCommand = new RelayCommand(OnBrowseEcrLogDirectory)); } }
+        private void OnBrowseEcrLogDirectory(object o)
+        {
+            var dialog = new BrowseFolderDialog { Title = "ՀԴՄ սխալների գրանցամատյանի պանակը" };
+            if (Directory.Exists(EcrLogDirectory)) dialog.InitialDirectory = EcrLogDirectory;
+            if (dialog.Show()) EcrLogDirectory = dialog.SelectedPath;
+        }
+
+        private ICommand _openEcrLogDirectoryCommand;
+        public ICommand OpenEcrLogDirectoryCommand { get { return _openEcrLogDirectoryCommand ?? (_openEcrLogDirectoryCommand = new RelayCommand(OnOpenEcrLogDirectory, o => EcrLogDirectoryError == null)); } }
+        private void OnOpenEcrLogDirectory(object o)
+        {
+            try
+            {
+                Directory.CreateDirectory(EcrLogDirectory);
+                System.Diagnostics.Process.Start(EcrLogDirectory);
+            }
+            catch (Exception ex)
+            {
+                MessageManager.OnMessage(ex.Message, MessageTypeEnum.Warning);
+            }
+        }
+
         private void OnExecuteEcrAction(EcrExecuiteActions o)
         {
             var td = new Thread(() => ExecuteEcrAction(o));
@@ -663,6 +798,21 @@ namespace UserControls.ViewModels
                         }
 
                         MessageBox.Show(operatorsList, "Operators list");
+                    }
+                    break;
+                case EcrExecuiteActions.GetPaymentSystems:
+                    var paymentSystems = ecrserver.GetPaymentSystems();
+                    if (ecrserver.Result == null || ecrserver.Result.Code != CashReg.Helper.EcrResponse.ResponseCodes.Ok)
+                    {
+                        message = new MessageModel("ՀԴՄ վճարային համակարգերի ստացումը ձախողվել է:" + (ecrserver.Result != null ? string.Format(" {0} ({1})", ecrserver.Result.Description, ecrserver.Result.Code) : string.Empty), MessageTypeEnum.Warning);
+                    }
+                    else
+                    {
+                        var ecrSettings = SelectedEcrSettings;
+                        DispatcherWrapper.Instance.Invoke(System.Windows.Threading.DispatcherPriority.Normal, new Action(() => ecrSettings.SetPaymentSystems(paymentSystems)));
+                        message = paymentSystems.Count == 0
+                            ? new MessageModel(EcrManager.NoPaymentSystemsMessage, MessageTypeEnum.Warning)
+                            : new MessageModel(string.Format("ՀԴՄ վճարային համակարգերի ստացումն իրականացել է հաջողությամբ: {0} համակարգ:", paymentSystems.Count), MessageTypeEnum.Success);
                     }
                     break;
                 case EcrExecuiteActions.GetDepsList:
@@ -719,6 +869,152 @@ namespace UserControls.ViewModels
                 }
             }
             IsInProgress = false;
+        }
+
+        /// <summary>The ECR selected in the list, if it can be used; otherwise null</summary>
+        private EcrConfig SelectedSavedEcr { get { return EcrSettings.Any(s => s == SelectedEcrSettings) && HasEcrLoginData ? SelectedEcrSettings : null; } }
+
+        /// <summary>
+        /// After saving asks whether to send the common receipt header/footer, then the logo, to the ECR (two questions, so that
+        /// they are not sent on every save). What is not filled in is neither asked nor sent, so that
+        /// saving does not erase what is configured on the ECR: the clear commands do that.
+        /// </summary>
+        private void SendReceiptLayout(EcrConfig ecr)
+        {
+            var headers = EcrReceiptHeaders.Where(s => !string.IsNullOrWhiteSpace(s.Text)).Select(s => s.ToReceiptHeader()).ToList();
+            var footers = EcrReceiptFooters.Where(s => !string.IsNullOrWhiteSpace(s.Text)).Select(s => s.ToReceiptHeader()).ToList();
+            var logoPath = EcrReceiptLogoPath;
+            var sendHeaderFooter = (headers.Any() || footers.Any()) &&
+                ConfirmEcrSend("էջագլուխն ու էջատակը", ecr, !headers.Any() ? "\n\nԷջագլուխը դատարկ է և ՀԴՄ-ում կմաքրվի:" : !footers.Any() ? "\n\nԷջատակը դատարկ է և ՀԴՄ-ում կմաքրվի:" : string.Empty);
+            var sendLogo = !string.IsNullOrEmpty(logoPath) && ConfirmEcrSend("լոգոն", ecr, string.Empty);
+            if (sendHeaderFooter || sendLogo)
+            {
+                RunOnEcr(ecr, ecrserver =>
+                {
+                    if (sendHeaderFooter)
+                        ShowEcrResult(ecrserver.ConfigureReceiptHeaderFooter(headers, footers), "էջագլխի և էջատակի կարգավորում", ecr, ecrserver);
+                    if (sendLogo)
+                        ShowEcrResult(ecrserver.ConfigureReceiptLogo(File.ReadAllBytes(logoPath)), "լոգոյի կարգավորում", ecr, ecrserver);
+                });
+            }
+        }
+
+        private static bool ConfirmEcrSend(string subject, EcrConfig ecr, string note)
+        {
+            return MessageBox.Show(string.Format("Ուղարկե՞լ կտրոնի {0} ՀԴՄ-ին ({1}):{2}", subject, ecr.Ip, note), "ՀԴՄ կտրոնի կարգավորում",
+                       MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        }
+
+        private ICommand _clearEcrHeaderFooterCommand;
+        public ICommand ClearEcrHeaderFooterCommand { get { return _clearEcrHeaderFooterCommand ?? (_clearEcrHeaderFooterCommand = new RelayCommand(OnClearEcrHeaderFooter, CanClearEcrHeaderFooter)); } }
+        private bool CanClearEcrHeaderFooter(object o)
+        {
+            return SelectedSavedEcr != null || EcrReceiptHeaders.Any() || EcrReceiptFooters.Any();
+        }
+        private void OnClearEcrHeaderFooter(object o)
+        {
+            var ecr = SelectedSavedEcr;
+            if (!ConfirmEcrClear("էջագլուխն ու էջատակը", ecr)) return;
+            // New lists: the editors reload only when the list itself changes
+            Settings.MemberSettings.EcrReceiptHeaders = new List<EcrReceiptLine>();
+            Settings.MemberSettings.EcrReceiptFooters = new List<EcrReceiptLine>();
+            RaisePropertyChanged("EcrReceiptHeaders");
+            RaisePropertyChanged("EcrReceiptFooters");
+            if (ecr == null) return;
+            RunOnEcr(ecr, ecrserver => ShowEcrResult(ecrserver.ConfigureReceiptHeaderFooter(new List<CashReg.Helper.ReceiptHeader>(), new List<CashReg.Helper.ReceiptHeader>()), "էջագլխի և էջատակի մաքրում", ecr, ecrserver));
+        }
+
+        private ICommand _clearEcrLogoCommand;
+        public ICommand ClearEcrLogoCommand { get { return _clearEcrLogoCommand ?? (_clearEcrLogoCommand = new RelayCommand(OnClearEcrLogo, CanClearEcrLogo)); } }
+        private bool CanClearEcrLogo(object o)
+        {
+            return SelectedSavedEcr != null || !string.IsNullOrEmpty(EcrReceiptLogoPath);
+        }
+        private void OnClearEcrLogo(object o)
+        {
+            var ecr = SelectedSavedEcr;
+            if (!ConfirmEcrClear("լոգոն", ecr)) return;
+            // Empty, not null: null means "not saved yet" and takes the old value over from the ECR settings again
+            EcrReceiptLogoPath = string.Empty;
+            if (ecr == null) return;
+            RunOnEcr(ecr, ecrserver => ShowEcrResult(ecrserver.ConfigureReceiptLogo(CreateBlankLogo()), "լոգոյի մաքրում", ecr, ecrserver));
+        }
+
+        private static bool ConfirmEcrClear(string subject, EcrConfig ecr)
+        {
+            var text = ecr != null
+                ? string.Format("Մաքրե՞լ կտրոնի {0} կարգավորումներում և ՀԴՄ-ում ({1}):", subject, ecr.Ip)
+                : string.Format("Մաքրե՞լ կտրոնի {0} միայն կարգավորումներում: ՀԴՄ-ում մաքրելու համար նախ ընտրեք այն ցանկում:", subject);
+            return MessageBox.Show(text + "\n\nԿարգավորումների փոփոխությունը պահպանելու համար հետո սեղմեք «Հիշել»:", "Մաքրում", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        }
+
+        /// <summary>White 32x8 one-bit BMP. The protocol (4.6.4) has no way to remove the logo, so it is replaced with a blank one.</summary>
+        private static byte[] CreateBlankLogo()
+        {
+            const int width = 32, height = 8, pixelsOffset = 14 + 40 + 2 * 4, pixelsLength = width / 8 * height;
+            using (var stream = new MemoryStream())
+            using (var writer = new BinaryWriter(stream))
+            {
+                writer.Write((byte)'B');
+                writer.Write((byte)'M');
+                writer.Write(pixelsOffset + pixelsLength);
+                writer.Write(0);
+                writer.Write(pixelsOffset);
+                writer.Write(40);
+                writer.Write(width);
+                writer.Write(height);
+                writer.Write((short)1); // planes
+                writer.Write((short)1); // bits per pixel
+                writer.Write(0); // no compression
+                writer.Write(pixelsLength);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write(2); // colors
+                writer.Write(0);
+                writer.Write(0x00000000); // black
+                writer.Write(0x00FFFFFF); // white
+                writer.Write(Enumerable.Repeat((byte)0xFF, pixelsLength).ToArray());
+                writer.Flush();
+                return stream.ToArray();
+            }
+        }
+
+        private void RunOnEcr(EcrConfig ecr, Action<Ecr.Manager.Interfaces.IEcrManager> action)
+        {
+            var td = new Thread(() =>
+            {
+                IsInProgress = true;
+                try
+                {
+                    var ecrserver = EcrManager.GetEcrServer(ecr);
+                    // DLL errors (header/footer and logo validation) come through OnMessageEvent
+                    ecrserver.OnMessageEvent += ShowEcrMessage;
+                    action(ecrserver);
+                }
+                catch (Exception ex)
+                {
+                    ShowEcrMessage(string.Format("ՀԴՄ ({0}) կտրոնի էջագլխի, էջատակի կամ լոգոյի ուղարկումը ձախողվել է: {1}", ecr.Ip, ex.Message));
+                }
+                finally
+                {
+                    IsInProgress = false;
+                }
+            });
+            td.Start();
+        }
+
+        private static void ShowEcrResult(bool isSuccess, string operation, EcrConfig ecr, Ecr.Manager.Interfaces.IEcrManager ecrserver)
+        {
+            var message = isSuccess
+                ? new MessageModel(string.Format("ՀԴՄ ({0}) կտրոնի {1}ն իրականացել է հաջողությամբ:", ecr.Ip, operation), MessageTypeEnum.Success)
+                : new MessageModel(string.Format("ՀԴՄ ({0}) կտրոնի {1}ը ձախողվել է:", ecr.Ip, operation) + (ecrserver.Result != null ? string.Format(" {0} ({1})", ecrserver.Result.Description, ecrserver.Result.Code) : string.Empty), MessageTypeEnum.Warning);
+            if (Application.Current != null) Application.Current.Dispatcher.Invoke(new Action(() => MessageManager.OnMessage(message)));
+        }
+
+        private static void ShowEcrMessage(string text)
+        {
+            if (string.IsNullOrEmpty(text) || Application.Current == null) return;
+            Application.Current.Dispatcher.Invoke(new Action(() => MessageManager.OnMessage(text, MessageTypeEnum.Warning)));
         }
 
         private ICommand _manageEcrSettingsCommand;

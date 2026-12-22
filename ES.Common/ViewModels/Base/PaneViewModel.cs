@@ -43,7 +43,7 @@ namespace ES.Common.ViewModels.Base
                 if (_title != value)
                 {
                     _title = value;
-                    RaisePropertyChanged("Title");
+                    RaisePropertyChanged(() => Title);
                 }
             }
         }
@@ -52,7 +52,7 @@ namespace ES.Common.ViewModels.Base
         public string Tooltip
         {
             get { return _tooltip; }
-            set { _tooltip = value; RaisePropertyChanged("Tooltip"); }
+            set { _tooltip = value; RaisePropertyChanged(() => Tooltip); }
         }
 
         #endregion
@@ -102,7 +102,7 @@ namespace ES.Common.ViewModels.Base
             set
             {
                 _isModified = value;
-                RaisePropertyChanged("IsModified");
+                RaisePropertyChanged(() => IsModified);
             }
         }
         #endregion IsModified

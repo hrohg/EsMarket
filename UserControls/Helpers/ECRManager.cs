@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -12,6 +13,7 @@ using MessageBox = System.Windows.MessageBox;
 using EcrServer = Ecr.Manager.Managers.EcrManager;
 using Ecr.Manager.Interfaces;
 using ES.Common.Models;
+using ES.Common.Enumerations;
 
 namespace UserControls.Helpers
 {
@@ -34,6 +36,7 @@ namespace UserControls.Helpers
             {
                 if (_ecrServer == null)
                 {
+                    ApplyLogSettings(ApplicationManager.Settings.SettingsContainer.MemberSettings.IsEcrLogEnabled, ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrLogDirectory);
                     _ecrServer = new EcrServer(ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig);
                     _ecrServer.OnMessageEvent += delegate(string message) { MessageManager.OnMessage(message); };
                     _ecrServer.OnErrorEvent += delegate(Exception ex) { MessageManager.OnMessage(ex.ToString()); };
@@ -44,9 +47,104 @@ namespace UserControls.Helpers
 
         
         #region Public Methods
+        /// <summary>The ECR answered successfully, but its list of payment systems is empty</summary>
+        public const string NoPaymentSystemsMessage = "ՀԴՄ-ի հետ կապը հաջող է, սակայն ՀԴՄ սարքում անկանխիկ (քարտային) վճարման ոչ մի վճարային համակարգ գրանցված չէ: Վճարային համակարգ ավելացնելու համար դիմեք ՀԴՄ սպասարկողին:";
+
         public static IEcrManager GetEcrServer(EcrConfig config)
         {
             return new EcrServer(config);
+        }
+
+        /// <summary>Folder of the ECR log files when no other folder is set: %TEMP%\ESS\ECR</summary>
+        public static string DefaultEcrLogDirectory
+        {
+            get { return Path.Combine(Path.GetTempPath(), "ESS", "ECR"); }
+        }
+
+        /// <summary>
+        /// Checks a log folder entered by the user. Environment variables (%TEMP%) are allowed. A folder that does not exist yet
+        /// is accepted when its drive or share exists; <see cref="PrepareLogDirectory"/> creates it.
+        /// </summary>
+        /// <returns>null if the folder can be used, otherwise the reason</returns>
+        public static string CheckLogDirectory(string path, out string fullPath)
+        {
+            fullPath = null;
+            try
+            {
+                var expanded = Environment.ExpandEnvironmentVariables(path.Trim().Trim('"'));
+                var isFull = expanded.StartsWith(@"\\") || expanded.Length >= 3 && char.IsLetter(expanded[0]) && expanded[1] == ':' && (expanded[2] == '\\' || expanded[2] == '/');
+                if (!isFull) return @"Գրեք պանակի ամբողջական հասցեն, օրինակ՝ D:\Logs\ECR";
+                expanded = Path.GetFullPath(expanded);
+                if (File.Exists(expanded)) return "Նշված հասցեն ֆայլ է, ոչ թե պանակ";
+                var root = Path.GetPathRoot(expanded);
+                if (!Directory.Exists(root)) return string.Format("{0} սկավառակը կամ ցանցային հասցեն հասանելի չէ", root);
+                if (Directory.Exists(expanded)) CheckWriteAccess(expanded);
+                fullPath = expanded;
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return "Այս պանակում ֆայլ գրանցելու իրավունք չկա";
+            }
+            catch (ArgumentException)
+            {
+                return "Հասցեն պարունակում է անթույլատրելի նշաններ";
+            }
+            catch (NotSupportedException)
+            {
+                return "Հասցեն պարունակում է անթույլատրելի նշաններ";
+            }
+            catch (Exception ex)
+            {
+                return "Պանակի հասցեն սխալ է: " + ex.Message;
+            }
+        }
+
+        /// <summary>Creates the log folder if needed and checks that files can be written there.</summary>
+        /// <returns>null on success, otherwise the reason</returns>
+        public static string PrepareLogDirectory(string directory)
+        {
+            try
+            {
+                Directory.CreateDirectory(directory);
+                CheckWriteAccess(directory);
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return "Պանակը ստեղծելու կամ այնտեղ ֆայլ գրանցելու իրավունք չկա";
+            }
+            catch (Exception ex)
+            {
+                return "Պանակը հնարավոր չէ օգտագործել: " + ex.Message;
+            }
+        }
+
+        private static void CheckWriteAccess(string directory)
+        {
+            using (new FileStream(Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp"), FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+        }
+
+        /// <summary>Enables or disables the CashReg log (it is global for all ECR managers).</summary>
+        /// <param name="isEnabled"></param>
+        /// <param name="directory">Folder of the log files; null or empty: the default folder</param>
+        public static void ApplyLogSettings(bool isEnabled, string directory)
+        {
+            try
+            {
+                if (!isEnabled)
+                {
+                    EcrLogger.Disable();
+                    return;
+                }
+                if (string.IsNullOrEmpty(directory)) directory = DefaultEcrLogDirectory;
+                Directory.CreateDirectory(directory);
+                EcrLogger.Enable(Path.Combine(directory, string.Format("ecr_{0:yyyyMMdd}.log", DateTime.Today)));
+            }
+            catch (Exception ex)
+            {
+                MessageManager.OnMessage("ՀԴՄ log-ի կարգավորումը ձախողվել է: " + ex.Message, MessageTypeEnum.Warning);
+            }
         }
         public bool ConnectionCheck()
         {
@@ -231,7 +329,79 @@ namespace UserControls.Helpers
 
         public static void RepaymentOfDebts(double amount, string fullName)
         {
-            new Thread(() => EcrServer.SetCashWithdrawal(amount, fullName)).Start();
+            new Thread(() => SetCashOut(amount, fullName)).Start();
+        }
+
+        /// <summary>Registers cash in on ECR; shows a warning when ECR fails.</summary>
+        public static bool SetCashIn(double amount, string description)
+        {
+            var server = EcrServer;
+            if (server.SetCashReceipt(amount, description)) return true;
+            MessageManager.OnMessage(string.Format("ՀԴՄ կանխիկ մուտքի ({0}) գրանցումը ձախողվել է: {1} ({2})", amount, server.Result.Description, server.Result.Code), MessageTypeEnum.Warning);
+            return false;
+        }
+
+        /// <summary>Registers cash withdrawal on ECR; shows a warning when ECR fails.</summary>
+        public static bool SetCashOut(double amount, string description)
+        {
+            var server = EcrServer;
+            if (server.SetCashWithdrawal(amount, description)) return true;
+            MessageManager.OnMessage(string.Format("ՀԴՄ կանխիկ ելքի ({0}) գրանցումը ձախողվել է: {1} ({2})", amount, server.Result.Description, server.Result.Code), MessageTypeEnum.Warning);
+            return false;
+        }
+
+        /// <summary>
+        /// ՀԴՄ-ն թույլ չի տալիս ՀՎՀՀ ունեցող գնորդից կանխիկ կանխավճար: Ստուգել նախքան բազայում գրանցելը:
+        /// </summary>
+        public static bool CanRegisterPrepayment(decimal cashAmount, string partnerTin)
+        {
+            if (cashAmount <= 0 || string.IsNullOrWhiteSpace(partnerTin)) return true;
+            MessageManager.ShowMessage(string.Format("Գնորդն ունի ՀՎՀՀ ({0}): Իրավաբանական անձանցից կանխիկ վճարումն արգելված է: Գործողությունն ընդհատված է:", partnerTin), "Կանխավճար", MessageBoxImage.Warning);
+            return false;
+        }
+
+        /// <summary>Prints the ECR prepayment receipt (mode 3); shows a warning when ECR fails.</summary>
+        public static bool PrintPrepayment(decimal cashAmount, decimal cardAmount, string partnerTin, bool useExtPos, int? paymentSystem)
+        {
+            // Zero amounts would open the DLL prepayment window
+            if (cashAmount + cardAmount <= 0) return true;
+            string error;
+            try
+            {
+                var server = EcrServer;
+                var previousResult = server.Result;
+                var response = server.PrintPrepaymentTicket(new EcrPaid
+                {
+                    PaidAmount = (double)cashAmount,
+                    PaidAmountCard = (double)cardAmount,
+                    UseExtPos = useExtPos,
+                    PaymentSystem = paymentSystem
+                }, string.IsNullOrWhiteSpace(partnerTin) ? null : partnerTin.Trim());
+                if (response != null)
+                {
+                    MessageManager.OnMessage(string.Format("ՀԴՄ կանխավճարի կտրոնի տպումն իրականացել է հաջողությամբ: {0}", response.Rseq), MessageTypeEnum.Success);
+                    return true;
+                }
+                // Result is not updated when the DLL stops before sending the request
+                var result = server.Result;
+                error = result != null && !ReferenceEquals(result, previousResult) && result.Code != EcrResponse.ResponseCodes.Ok
+                    ? string.Format("{0} ({1})", result.Description, result.Code)
+                    : "տպումը դադարեցվել է";
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+            var message = string.Format("ՀԴՄ կանխավճարի կտրոնի ({0:N}) տպումը ձախողվել է: {1}", cashAmount + cardAmount, error);
+            MessageManager.OnMessage(message, MessageTypeEnum.Warning);
+            return false;
+        }
+
+        /// <summary>Prints the prepayment receipt with the default payment system from the ECR settings.</summary>
+        public static bool PrintPrepayment(decimal amount, bool isCash, string partnerTin, bool useExtPos)
+        {
+            var config = ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig;
+            return PrintPrepayment(isCash ? amount : 0, isCash ? 0 : amount, partnerTin, useExtPos, useExtPos ? null : config.DefaultPaymentSystem);
         }
 
         internal static string GetBarcode(string text)

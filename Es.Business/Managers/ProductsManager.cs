@@ -1,12 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data.Entity;
-using System.Data.SqlClient;
-using System.Linq;
-using System.Transactions;
-using CashReg.Helper;
-using EsMarket.SharedData.Models;
-using ES.Business.Helpers;
+﻿using ES.Business.Helpers;
 using ES.Business.Models;
 using ES.Common;
 using ES.Common.Enumerations;
@@ -15,10 +7,16 @@ using ES.Data.Models.EsModels;
 using ES.Data.Models.Products;
 using ES.Data.Models.Reports;
 using ES.DataAccess.Models;
+using EsMarket.SharedData.Models;
+using System;
+using System.Collections.Generic;
+using System.Data.Entity;
+using System.Data.SqlClient;
+using System.Linq;
+using System.Transactions;
 using DataTable = System.Data.DataTable;
 using MessageManager = ES.Common.Managers.MessageManager;
 using ProductModel = ES.Data.Models.Products.ProductModel;
-using System.Security.Cryptography;
 
 namespace ES.Business.Managers
 {
@@ -1610,13 +1608,13 @@ namespace ES.Business.Managers
 
                         if (exItem != null && exItem.ProductsAdditionalData != null)
                         {
-                            exItem.ProductsAdditionalData.TypeOfTaxes = item.ProductsAdditionalData.TypeOfTaxes;                           
+                            exItem.ProductsAdditionalData.TypeOfTaxes = item.ProductsAdditionalData.TypeOfTaxes;
                         }
                         else
                         {
                             if (item.ProductsAdditionalData.ProductId == item.Id && item.ProductsAdditionalData.TypeOfTaxes > 0)
                             {
-                                db.ProductsAdditionalData.Add(item.ProductsAdditionalData);                                
+                                db.ProductsAdditionalData.Add(item.ProductsAdditionalData);
                             }
                         }
                     }
@@ -1672,6 +1670,7 @@ namespace ES.Business.Managers
 
                 var log = new LogForProducts
                 {
+                    Id = Guid.NewGuid(),
                     Action = (short)action,
                     ProductId = product.Id,
                     Code = product.Code,
@@ -1773,19 +1772,37 @@ namespace ES.Business.Managers
         }
         private static List<ProductItems> TryGetProductItemsByStocks(List<short> stockIds, string productKey = null)
         {
+            var memberId = ApplicationManager.Member.Id;
+
             var db = GetDataContext();
             try
             {
-                var productIds = db.Products.Where(s => s.EsMemberId == ApplicationManager.Member.Id && (string.IsNullOrEmpty(productKey) || s.Code.Contains(productKey) || s.Description.Contains(productKey))).Select(s => s.Id);
-                var productItems = db.ProductItems.Where(s => s.MemberId == ApplicationManager.Member.Id &&
-                                    s.StockId.HasValue && stockIds.Contains((short)s.StockId) && s.Quantity != 0 &&
-                                   productIds.Contains(s.ProductId))
-                    //.Include(s => s.Products)
-                    //.Include(s => s.Products.ProductKeys)
-                    //.Include(s => s.Products.ProductCategories)
-                    //.Include(s => s.Products.ProductsAdditionalData)
-                    .ToList();
-                return productItems;
+                //var productIds = db.Products.Where(s => s.EsMemberId == ApplicationManager.Member.Id && (string.IsNullOrEmpty(productKey) || s.Code.Contains(productKey) || s.Description.Contains(productKey))).Select(s => s.Id);
+                //var productItems = db.ProductItems.Where(s => s.MemberId == ApplicationManager.Member.Id &&
+                //                    s.StockId.HasValue && stockIds.Contains((short)s.StockId) && s.Quantity != 0 &&
+                //                   productIds.Contains(s.ProductId))
+
+                var productItems =
+                from pi in db.ProductItems
+                join p in db.Products on pi.ProductId equals p.Id
+                where pi.MemberId == memberId
+                      && pi.StockId.HasValue
+                      && stockIds.Contains((short)pi.StockId)
+                      && pi.Quantity != 0
+                      && p.EsMemberId == memberId
+                      && (
+                          string.IsNullOrEmpty(productKey) ||
+                          p.Code.Contains(productKey) ||
+                          p.Description.Contains(productKey)
+                      )
+                select pi;
+                
+                //.Include(s => s.Products)
+                //.Include(s => s.Products.ProductKeys)
+                //.Include(s => s.Products.ProductCategories)
+                //.Include(s => s.Products.ProductsAdditionalData)
+
+                return productItems.ToList();
             }
             catch (Exception)
             {
@@ -2353,6 +2370,7 @@ namespace ES.Business.Managers
                         db.Products.Remove(exProduct);
                         var log = new LogForProducts
                         {
+                            Id = Guid.NewGuid(),
                             Action = (short)ModificationTypeEnum.Removed,
                             ProductId = exProduct.Id,
                             Code = exProduct.Code,

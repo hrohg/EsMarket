@@ -14,25 +14,64 @@ namespace UserControls.Helpers
 {
     public class AccountingActionManager
     {
+        /// <summary>
+        /// Asks how the partner pays and selects the cash desk (cash) or the bank account (non-cash).
+        /// ECR is active: a partner with TIN can pay only non-cash, so the cash question is skipped.
+        /// </summary>
+        /// <param name="partnerTin">Partner TIN or null</param>
+        /// <param name="useExtPos">false: ECR takes the payment by card; true: the money is already received, ECR only prints the receipt</param>
+        /// <returns>null: canceled or no cash desk (the user is already notified)</returns>
+        private static CashDesk SelectPaymentCashDesk(string partnerTin, out bool useExtPos)
+        {
+            useExtPos = true;
+            bool? isCash = null;
+            if (ApplicationManager.Settings.IsEcrActivated)
+            {
+                isCash = false;
+                if (string.IsNullOrWhiteSpace(partnerTin))
+                {
+                    var cashAnswer = MessageManager.ShowMessage("Վճարումն ընդունե՞լ կանխիկ:\n\n" +
+                        "Yes - կանխիկ վճարում\n" +
+                        "No - անկանխիկ վճարում\n" +
+                        "Cancel - դադարեցնել գործողությունը", "Վճարման եղանակ", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                    if (cashAnswer != MessageBoxResult.Yes && cashAnswer != MessageBoxResult.No) return null;
+                    isCash = cashAnswer == MessageBoxResult.Yes;
+                }
+                if (isCash == false && !ApplicationManager.Settings.SettingsContainer.MemberSettings.EcrConfig.UseExtPos)
+                {
+                    var cardAnswer = MessageManager.ShowMessage("Վճարումը կատարե՞լ քարտով՝ ՀԴՄ-ի միջոցով:\n\n" +
+                        "Yes - ՀԴՄ-ն կպահանջի քարտը\n" +
+                        "No - վճարումն արդեն կատարված է, կտպվի միայն կտրոնը\n" +
+                        "Cancel - դադարեցնել գործողությունը", "Անկանխիկ վճարում", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                    if (cardAnswer != MessageBoxResult.Yes && cardAnswer != MessageBoxResult.No) return null;
+                    useExtPos = cardAnswer == MessageBoxResult.No;
+                }
+            }
+
+            var cashDesk = SelectItemsManager.SelectDefaultSaleCashDesks(isCash, false, isCash == false ? "Ընտրել բանկային հաշիվ" : "Ընտրել դրամարկղ").FirstOrDefault();
+            if (cashDesk == null)
+            {
+                MessageManager.ShowMessage(isCash == false ? "Բանկային հաշիվ ընտրված կամ հայտնաբերված չէ։" : "Դրամարկղ ընտրված կամ հայտնաբերված չէ։", "Թերի տվյալներ");
+            }
+            return cashDesk;
+        }
+
         //221
         private static void RepaymentOfReceivable()
         {
             var accountingRecords = new AccountingRecordsModel(DateTime.Now, ApplicationManager.Member.Id, ApplicationManager.GetEsUser.UserId);
             accountingRecords.Debit = (int)AccountingPlanEnum.CashDesk;
             accountingRecords.Credit = (int)AccountingPlanEnum.AccountingReceivable;
-            var cashDesk = SelectItemsManager.SelectDefaultSaleCashDesks(null, false, "Ընտրել դրամարկղ").FirstOrDefault();
-            if (cashDesk == null)
-            {
-                MessageManager.ShowMessage("Դրամարկղ հայտնաբերված չէ։", "Թերի տվյալներ");
-                return;
-            }
-            accountingRecords.DebitGuidId = cashDesk.Id;
             var partner = SelectItemsManager.SelectPartner();
             if (partner == null)
             {
                 MessageManager.ShowMessage("Գործընկեր ընտրված չէ։", "Թերի տվյալներ");
                 return;
             }
+            bool useExtPos;
+            var cashDesk = SelectPaymentCashDesk(partner.TIN, out useExtPos);
+            if (cashDesk == null) return;
+            accountingRecords.DebitGuidId = cashDesk.Id;
             accountingRecords.CreditGuidId = partner.Id;
             var ctrlAccountingRecords =
                 new CtrlAccountingRecords(new AccountingRecordsViewModel(accountingRecords,
@@ -41,10 +80,10 @@ namespace UserControls.Helpers
                     "Կերդիտորական պարտք։ " + partner.Credit));
             ctrlAccountingRecords.ShowDialog();
             var repaymentAccountingRecord = ctrlAccountingRecords.AccountingRecord;
-            repaymentAccountingRecord.DebitGuidId = cashDesk.Id;
-            repaymentAccountingRecord.CreditGuidId = partner.Id;
             if (!ctrlAccountingRecords.Result || repaymentAccountingRecord == null ||
                 repaymentAccountingRecord.Amount == 0) return;
+            repaymentAccountingRecord.DebitGuidId = cashDesk.Id;
+            repaymentAccountingRecord.CreditGuidId = partner.Id;
             var depositAccountingRecords = new AccountingRecordsModel(date: repaymentAccountingRecord.RegisterDate,
                 memberId: repaymentAccountingRecord.MemberId, registeredId: repaymentAccountingRecord.RegisteredId)
             {
@@ -68,20 +107,28 @@ namespace UserControls.Helpers
                 depositAccountingRecords.Amount = repaymentAccountingRecord.Amount - partner.Debit;
             }
             repaymentAccountingRecord.Amount -= depositAccountingRecords.Amount;
-            if (AccountingRecordsManager.SetPartnerPayment(depositeAccountRecords: depositAccountingRecords,
-                repaymentAccountingRecords: repaymentAccountingRecord))
-            {
-                CashManager.Instance.UpdatePartnersAsync();
-                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։", "Վճարում");
-                if (ApplicationManager.Settings.IsEcrActivated && depositAccountingRecords.Amount > 0)
-                {
-                    EcrManager.RepaymentOfDebts((double)depositAccountingRecords.Amount, partner.FullName);
-                }
-            }
-            else
+            if (!AccountingRecordsManager.SetPartnerPayment(depositeAccountRecords: depositAccountingRecords, repaymentAccountingRecords: repaymentAccountingRecord))
             {
                 MessageManager.ShowMessage("Վճարումն ընդհատվել է։ Խնդրում ենք փորձել ևս մեկ անգամ։", "Վճարում");
+                return;
             }
+
+            CashManager.Instance.UpdatePartnersAsync();
+
+            // TODO: Transaction issue (DB <-> ECR).
+            // Repayment and prepayment are saved to DB atomically (SetPartnerPayment uses TransactionScope),
+            // but the ECR prepayment receipt is printed only after the DB commit and is not part of that transaction.
+            // If ECR fails, DB keeps the payment while ECR has no receipt, so cash desk and ECR totals diverge.
+            // Needed: one consistent operation (e.g. ECR first and DB only on success, or a pending/retry
+            // state for unregistered ECR operations).
+            if (ApplicationManager.Settings.IsEcrActivated)
+            {
+                // The whole payment (debt and overpaid part) is one prepayment receipt:
+                // the sale receipt already registered the debt as used prepayment (SaleInvoiceViewModel.BuildEcrPaid).
+                EcrManager.PrintPrepayment(repaymentAccountingRecord.Amount + depositAccountingRecords.Amount, cashDesk.IsCash, partner.TIN, useExtPos);
+            }
+
+            MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։", "Վճարում");
         }
         //521
         private static void RepaymentOfDebts()
@@ -121,6 +168,7 @@ namespace UserControls.Helpers
             {
                 CashManager.Instance.UpdatePartnersAsync();
                 MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։", "Վճարում");
+                // TODO: Transaction issue (DB <-> ECR), see RepaymentOfReceivable.
                 if (ApplicationManager.Settings.IsEcrActivated)
                 {
                     EcrManager.RepaymentOfDebts((double)accountingRecords.Amount, partner.FullName);
@@ -137,19 +185,16 @@ namespace UserControls.Helpers
             var accountingRecords = new AccountingRecordsModel(DateTime.Now, ApplicationManager.Instance.GetMember.Id, ApplicationManager.GetEsUser.UserId);
             accountingRecords.Debit = (int)AccountingPlanEnum.CashDesk;
             accountingRecords.Credit = (int)AccountingPlanEnum.ReceivedInAdvance;
-            var cashDesk = SelectItemsManager.SelectDefaultSaleCashDesks(null, false, "Ընտրել դրամարկղ").FirstOrDefault();
-            if (cashDesk == null)
-            {
-                MessageManager.ShowMessage("Դրամարկղ հայտնաբերված չէ։", "Թերի տվյալներ");
-                return;
-            }
-            accountingRecords.DebitGuidId = cashDesk.Id;
             var partner = SelectItemsManager.SelectPartner();
             if (partner == null)
             {
                 MessageManager.ShowMessage("Գործընկեր ընտրված չէ։", "Թերի տվյալներ");
                 return;
             }
+            bool useExtPos;
+            var cashDesk = SelectPaymentCashDesk(partner.TIN, out useExtPos);
+            if (cashDesk == null) return;
+            accountingRecords.DebitGuidId = cashDesk.Id;
             accountingRecords.CreditGuidId = partner.Id;
             var ctrlAccountingRecords = new CtrlAccountingRecords(new AccountingRecordsViewModel(accountingRecords,
                 "Կանխավճար \n" +
@@ -158,16 +203,18 @@ namespace UserControls.Helpers
                     "Կրեդիտորական պարտք։ " + (partner.Credit != null ? partner.Credit.ToString() : "0")));
             ctrlAccountingRecords.ShowDialog();
             var receivedInAdvance = ctrlAccountingRecords.AccountingRecord;
+            if (!ctrlAccountingRecords.Result || receivedInAdvance == null || receivedInAdvance.Amount == 0) return;
             receivedInAdvance.CreditGuidId = partner.Id;
             receivedInAdvance.DebitGuidId = cashDesk.Id;
-            if (!ctrlAccountingRecords.Result || receivedInAdvance == null || receivedInAdvance.Amount == 0) return;
             if (AccountingRecordsManager.SetPartnerPayment(depositeAccountRecords: receivedInAdvance, repaymentAccountingRecords: null))
             {
                 CashManager.Instance.UpdatePartnersAsync();
+                // TODO: Transaction issue (DB <-> ECR), see RepaymentOfReceivable.
                 if (ApplicationManager.Settings.IsEcrActivated)
                 {
-                    EcrManager.EcrServer.SetCashReceipt((double)receivedInAdvance.Amount, partner.FullName);
+                    EcrManager.PrintPrepayment(receivedInAdvance.Amount, cashDesk.IsCash, partner.TIN, useExtPos);
                 }
+                MessageManager.ShowMessage("Վճարումն իրականացվել է հաջողությամբ։", "Վճարում");
             }
             else
             {
