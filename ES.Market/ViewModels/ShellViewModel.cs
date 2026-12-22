@@ -1394,7 +1394,7 @@ namespace ES.Market.ViewModels
                         ApplicationManager.Instance.SetProgressValue("updateing", 100);
                         break;
                     case EcrExecuiteActions.OperatorLogin:
-                        message = ecServer.TryOperatorLogin() ? new MessageModel("ՀԴՄ օպերատորի մուտքի ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ օպերատորի մուտքի ստուգումը ձախողվել է:" + string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code), MessageTypeEnum.Warning);
+                        message = ecServer.TryOperatorLogin() ? new MessageModel("ՀԴՄ օպերատորի ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ օպերատորի ստուգումը ձախողվել է:" + string.Format(" {0} ({1})", ecServer.Result.Description, ecServer.Result.Code), MessageTypeEnum.Warning);
                         ApplicationManager.Instance.SetProgressValue("updateing", 100);
                         break;
                     case EcrExecuiteActions.PrintReturnTicket:

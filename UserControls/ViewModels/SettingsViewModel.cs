@@ -768,7 +768,7 @@ namespace UserControls.ViewModels
             switch (actionMode)
             {
                 case EcrExecuiteActions.CheckEcrConnection:
-                    message = ecrserver.TryEcrConnection() ? new MessageModel("ՀԴՄ կապի ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ կապի ստուգումը ձախողվել է:", MessageTypeEnum.Warning);
+                    message = ecrserver.TryEcrConnection() ? new MessageModel("ՀԴՄ ծառայության ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ ծառայության ստուգումը ձախողվել է:", MessageTypeEnum.Warning);
                     break;
                 case EcrExecuiteActions.CheckConnection:
                     message = ecrserver.TryConnection() ? new MessageModel("Կապի ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ կապի ստուգումը ձախողվել է:", MessageTypeEnum.Warning);
@@ -830,7 +830,7 @@ namespace UserControls.ViewModels
                     }
                     break;
                 case EcrExecuiteActions.OperatorLogin:
-                    message = ecrserver.TryOperatorLogin() ? new MessageModel("ՀԴՄ օպերատորի մուտքի ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ օպերատորի մուտքի ստուգումը ձախողվել է:" + string.Format(" {0} ({1})", ecrserver.Result.Description, ecrserver.Result.Code), MessageTypeEnum.Warning);
+                    message = ecrserver.TryOperatorLogin() ? new MessageModel("ՀԴՄ օպերատորի ստուգումն իրականացել է հաջողությամբ:", MessageTypeEnum.Success) : new MessageModel("ՀԴՄ օպերատորի ստուգումը ձախողվել է:" + string.Format(" {0} ({1})", ecrserver.Result.Description, ecrserver.Result.Code), MessageTypeEnum.Warning);
                     break;
                 case EcrExecuiteActions.LogoutOperator:
                     break;
