@@ -5,3 +5,4 @@
 *.vsidx
 **/obj/**/*.cs
 /CustomControls/obj/Debug/CustomControls.csproj.FileListAbsolute.txt
+.vs/
