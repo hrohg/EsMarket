@@ -34,7 +34,11 @@ namespace Xceed.Wpf.AvalonDock.Controls
         }
 
 
+        static readonly TimeSpan DefaultCloseInterval = TimeSpan.FromMilliseconds(1500);
+
         WeakReference _currentAutohiddenAnchor = null;
+        WeakReference _pendingAnchor = null;
+        TimeSpan _pendingDuration;
 
         public void ShowAutoHideWindow(LayoutAnchorControl anchor)
         {
@@ -43,8 +47,38 @@ namespace Xceed.Wpf.AvalonDock.Controls
             StopCloseTimer();
             _currentAutohiddenAnchor = new WeakReference( anchor );
             _manager.AutoHideWindow.Show( anchor );
+            _closeTimer.Interval = DefaultCloseInterval;
             StartCloseTimer();
           }
+        }
+
+        /// <summary>
+        /// Shows the window without activating it and keeps it open for the given time (counted from the last call).
+        /// If the user is working in another auto hide window, waits until that one is closed.
+        /// </summary>
+        public void ShowAutoHideWindow(LayoutAnchorControl anchor, TimeSpan duration)
+        {
+            if (_currentAutohiddenAnchor.GetValueOrDefault<LayoutAnchorControl>() != anchor &&
+                _manager.AutoHideWindow.IsInUse)
+            {
+                _pendingAnchor = new WeakReference(anchor);
+                _pendingDuration = duration;
+                return;
+            }
+
+            _pendingAnchor = null;
+            ShowAutoHideWindow(anchor);
+            _closeTimer.Stop();
+            _closeTimer.Interval = duration;
+            _closeTimer.Start();
+        }
+
+        void ShowPendingWindow()
+        {
+            var anchor = _pendingAnchor.GetValueOrDefault<LayoutAnchorControl>();
+            _pendingAnchor = null;
+            if (anchor != null && anchor.Model.Root != null && ((LayoutAnchorable)anchor.Model).IsAutoHidden)
+                ShowAutoHideWindow(anchor, _pendingDuration);
         }
 
         public void HideAutoWindow(LayoutAnchorControl anchor = null)
@@ -62,7 +96,7 @@ namespace Xceed.Wpf.AvalonDock.Controls
         void SetupCloseTimer()
         {
             _closeTimer = new DispatcherTimer(DispatcherPriority.Background);
-            _closeTimer.Interval = TimeSpan.FromMilliseconds(1500);
+            _closeTimer.Interval = DefaultCloseInterval;
             _closeTimer.Tick += (s, e) =>
             {
                 if (_manager.AutoHideWindow.IsWin32MouseOver ||
@@ -71,6 +105,7 @@ namespace Xceed.Wpf.AvalonDock.Controls
                     return;
 
                 StopCloseTimer();
+                ShowPendingWindow();
             };
         }
 

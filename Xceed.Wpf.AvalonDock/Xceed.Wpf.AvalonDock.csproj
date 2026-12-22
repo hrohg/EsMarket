@@ -112,6 +112,7 @@
     <Compile Include="DocumentClosedEventArgs.cs" />
     <Compile Include="DocumentClosingEventArgs.cs" />
     <Compile Include="ExtendedAvalonDock\Behaviors\AvalonDockLayoutSerializer.cs" />
+    <Compile Include="ExtendedAvalonDock\Behaviors\ShowAnchorableBehavior.cs" />
     <Compile Include="ExtendedAvalonDock\Behaviors\ExtendedWindowStylesBehavior.cs" />
     <Compile Include="ExtendedAvalonDock\Controls\RootVersion.cs" />
     <Compile Include="ExtendedAvalonDock\Helpers\AutobinderLayoutSelector.cs" />

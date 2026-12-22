@@ -15,6 +15,7 @@
         xmlns:behaviors1="clr-namespace:Xceed.Wpf.AvalonDock.ExtendedAvalonDock.Behaviors;assembly=Xceed.Wpf.AvalonDock"
         xmlns:controls="clr-namespace:Xceed.Wpf.AvalonDock.ExtendedAvalonDock.Controls;assembly=Xceed.Wpf.AvalonDock"
         xmlns:helpers="clr-namespace:Xceed.Wpf.AvalonDock.ExtendedAvalonDock.Helpers;assembly=Xceed.Wpf.AvalonDock"
+        xmlns:logs="clr-namespace:UserControls.Views.Logs;assembly=UserControls"
         xmlns:managers="clr-namespace:ES.Market.Managers"
         Title="ES Market - Վաճառք" MinHeight="600" MinWidth="800" Closing="WinShop_Closing"
         WindowState="Maximized" WindowStartupLocation="CenterScreen"
@@ -1226,6 +1227,7 @@
                                              DocumentsSource="{Binding Documents}"
                                              AnchorablesSource="{Binding Tools}"
                                              AllowMixedOrientation="True"
+                                             behaviors1:ShowAnchorableBehavior.Request="{Binding ShowToolRequest}"
                                              behaviors1:AvalonDockLayoutSerializer.LoadLayoutCommand="{Binding ADLayout.LoadLayoutCommand}"
                                              behaviors1:AvalonDockLayoutSerializer.SaveLayoutCommand="{Binding ADLayout.SaveLayoutCommand}">
                 <controls:ExtendedDockingManager.Resources>
@@ -1310,6 +1312,7 @@
                     </xcad:LayoutPanel>
                 </xcad:LayoutRoot>
             </controls:ExtendedDockingManager>
+            <logs:MessageNotificationView Grid.Column="1" Grid.Row="0" DataContext="{Binding MessageNotification}"/>
         </Grid>
 
         <Border Grid.Row="2" Background="{StaticResource StatusBarBackground}" Height="30">

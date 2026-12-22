@@ -229,6 +229,10 @@
     <Compile Include="ViewModels\Invoices\InvoiceViewModelBase.cs" />
     <Compile Include="ViewModels\Invoices\PackingListViewModel.cs" />
     <Compile Include="ViewModels\Logs\LogViewModel.cs" />
+    <Compile Include="ViewModels\Logs\MessageNotificationViewModel.cs" />
+    <Compile Include="Views\Logs\MessageNotificationView.xaml.cs">
+      <DependentUpon>MessageNotificationView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="ViewModels\Managers\ProductManagerViewModel.cs" />
     <Compile Include="Views\Accountant\ViewPartnersBalanceViewModel.cs" />
     <Compile Include="Views\Analyze\ViewModel\ActiveProductsViewModel.cs" />
@@ -493,6 +497,10 @@
     <Page Include="Views\InventoryWriteOffUctrl.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Logs\MessageNotificationView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\Logs\LogsView.xaml">
       <Generator>MSBuild:Compile</Generator>

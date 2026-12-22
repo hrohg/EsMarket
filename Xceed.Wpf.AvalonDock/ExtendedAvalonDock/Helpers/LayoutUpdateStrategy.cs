@@ -27,6 +27,11 @@ namespace Xceed.Wpf.AvalonDock.ExtendedAvalonDock.Helpers
 
             var vm = anchorableToShow.Content as IExtendedAnchorableBase;
             if (vm == null) return false;
+
+            //AddToLayout throws for a hidden anchorable, so detach it from the hidden collection first
+            if (anchorableToShow.IsHidden)
+                anchorableToShow.Parent.RemoveChild(anchorableToShow);
+
             AnchorableShowStrategy showSide;
             LayoutAnchorablePane toolsPane = null;
 
@@ -84,6 +89,11 @@ namespace Xceed.Wpf.AvalonDock.ExtendedAvalonDock.Helpers
 
             var vm = anchorableToShow.Content as IExtendedAnchorableBase;
             if (vm == null) return false;
+
+            //AddToLayout throws for a hidden anchorable, so detach it from the hidden collection first
+            if (anchorableToShow.IsHidden)
+                anchorableToShow.Parent.RemoveChild(anchorableToShow);
+
             AnchorableShowStrategy showSide;
             LayoutAnchorablePane toolsPane=null;
             

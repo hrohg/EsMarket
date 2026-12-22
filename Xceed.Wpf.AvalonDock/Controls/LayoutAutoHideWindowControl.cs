@@ -80,6 +80,18 @@ namespace Xceed.Wpf.AvalonDock.Controls
             Trace.WriteLine("LayoutAutoHideWindowControl.Hide()");
         }
 
+        /// <summary>
+        /// True while the user is working inside the window (it must not be replaced by another one)
+        /// </summary>
+        internal bool IsInUse
+        {
+            get
+            {
+                return _model != null &&
+                    (IsWin32MouseOver || IsResizing || _internalHostPresenter.IsKeyboardFocusWithin);
+            }
+        }
+
         LayoutAnchorControl _anchor;
 
         LayoutAnchorable _model;

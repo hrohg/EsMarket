@@ -51,6 +51,7 @@ using UserControls.ViewModels.Reports.Orders;
 using UserControls.ViewModels.Settings;
 using UserControls.ViewModels.StockTakeings;
 using UserControls.ViewModels.Tools;
+using Xceed.Wpf.AvalonDock.ExtendedAvalonDock.Behaviors;
 using UserControls.Views;
 using UserControls.Views.Accountant;
 using UserControls.Views.CustomControls;
@@ -115,6 +116,35 @@ namespace ES.Market.ViewModels
         public LogViewModel LogViewModel
         {
             get { return _logViewModel ?? (_logViewModel = new LogViewModel()); }
+        }
+
+        /// <summary>
+        /// Request to bring a tool into view, bound to ShowAnchorableBehavior.Request
+        /// </summary>
+        public ShowAnchorableRequest ShowToolRequest { get; private set; }
+
+        private MessageNotificationViewModel _messageNotification;
+        public MessageNotificationViewModel MessageNotification
+        {
+            get { return _messageNotification ?? (_messageNotification = new MessageNotificationViewModel(() => ShowLog(true))); }
+        }
+
+        /// <param name="activate">false: միայն վերաբացել, եթե փակված է</param>
+        private void ShowLog(bool activate)
+        {
+            if (!Tools.Contains(LogViewModel))
+                AddTools(LogViewModel);
+
+            // Ամեն անգամ նոր օրինակ, որպեսզի binding-ը փոփոխություն տեսնի
+            ShowToolRequest = new ShowAnchorableRequest(LogViewModel, activate, TimeSpan.FromSeconds(5));
+            RaisePropertyChanged(() => ShowToolRequest);
+        }
+        private void AddLog(MessageModel message, bool logMessage)
+        {
+            LogViewModel.AddLog(message, logMessage);
+            if (!logMessage) return;
+            MessageNotification.Show(message);
+            ShowLog(false);
         }
         #endregion
 
@@ -639,13 +669,13 @@ namespace ES.Market.ViewModels
         {
             if (ApplicationManager.IsMainThread)
             {
-                LogViewModel.AddLog(message, logMessage);
+                AddLog(message, logMessage);
             }
             else
             {
                 if (System.Windows.Application.Current != null)
                 {
-                    System.Windows.Application.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(() => LogViewModel.AddLog(message, logMessage)));
+                    System.Windows.Application.Current.Dispatcher.Invoke(DispatcherPriority.Normal, new Action(() => AddLog(message, logMessage)));
                 }
             }
 
@@ -2686,8 +2716,8 @@ namespace ES.Market.ViewModels
             switch (toolsEnum)
             {
                 case ToolsEnum.Log:
-                    tool = new LogViewModel();
-                    AddTools<LogViewModel>(tool, false);
+                    // Նոր LogViewModel չենք ստեղծում. հաղորդագրությունները գրանցվում են միայն այս օրինակում
+                    ShowLog(true);
                     break;
                 case ToolsEnum.ProductItems:
                     tool = new ProductItemsToolsViewModel();

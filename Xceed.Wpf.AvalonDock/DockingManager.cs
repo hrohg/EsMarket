@@ -1307,6 +1307,56 @@ namespace Xceed.Wpf.AvalonDock
             //AutoHideWindow.Show();
         }
 
+        /// <summary>
+        /// Brings the anchorable that hosts the content into view.
+        /// </summary>
+        /// <param name="content">Content of the anchorable (item of AnchorablesSource)</param>
+        /// <param name="activate">True to activate the anchorable (hidden, auto hidden or behind another tab).
+        /// False to only reopen a hidden one, without taking the keyboard focus from the active content</param>
+        /// <param name="autoHideDuration">How long an auto hidden anchorable stays open when it is not activated</param>
+        public void ShowAnchorable(object content, bool activate, TimeSpan autoHideDuration)
+        {
+            if (!IsLoaded || Layout == null || _autoHideWindowManager == null)
+                return;
+
+            var anchorable = Layout.Descendents().OfType<LayoutAnchorable>().FirstOrDefault(a => ReferenceEquals(a.Content, content));
+            if (anchorable == null || (!activate && !anchorable.IsHidden))
+                return;
+
+            if (anchorable.IsHidden)
+            {
+                //showing a hidden anchorable activates it, so give the activation back
+                var activeContent = Layout.ActiveContent;
+                anchorable.Show();
+                if (!activate && activeContent != null && activeContent != anchorable)
+                    activeContent.IsActive = true;
+            }
+
+            if (!anchorable.IsAutoHidden)
+            {
+                anchorable.IsSelected = true;
+                if (activate)
+                    anchorable.IsActive = true;
+                return;
+            }
+
+            var anchor = new[] { BottomSidePanel, LeftSidePanel, RightSidePanel, TopSidePanel }
+                .Where(side => side != null)
+                .SelectMany(side => side.Children)
+                .SelectMany(group => group.Children)
+                .FirstOrDefault(control => control.Model == anchorable);
+            if (anchor == null)
+                return;
+
+            if (activate)
+            {
+                _autoHideWindowManager.ShowAutoHideWindow(anchor);
+                anchorable.IsActive = true;
+            }
+            else
+                _autoHideWindowManager.ShowAutoHideWindow(anchor, autoHideDuration);
+        }
+
         internal void HideAutoHideWindow(LayoutAnchorControl anchor)
         {
             _autoHideWindowManager.HideAutoWindow(anchor);
