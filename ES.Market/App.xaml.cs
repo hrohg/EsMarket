@@ -203,7 +203,7 @@ namespace ES.Market
                     // Another copy can be writing it now. The data is compatible, so the program can be opened.
                     MessageManager.OnMessage(ex.Message, MessageTypeEnum.Warning);
                 }
-                CleanUpTempData();
+                CleanUpStorage();
                 return true;
             }
 
@@ -220,14 +220,14 @@ namespace ES.Market
                     splash.CloseNow();
                 }
             });
-            if (result) CleanUpTempData();
+            if (result) CleanUpStorage();
             return result;
         }
 
         /// <summary>In the background: the program does not wait for it</summary>
-        private static void CleanUpTempData()
+        private static void CleanUpStorage()
         {
-            Task.Run(() => TempDataManager.CleanUp());
+            Task.Run(() => StorageManager.CleanUp());
         }
 
         /// <summary>The previous versions kept the passwords open</summary>
@@ -242,7 +242,7 @@ namespace ES.Market
             var buttons = data.ProgramPath != null ? new[] { update, openPrevious, exit } : new[] { update, exit };
             var answer = splash.Ask("Տվյալների թարմացում",
                 string.Format("Այս տարբերակը ({0}) տվյալները պահում է նոր կառուցվածքով, որը համատեղելի չէ նախորդ տարբերակների հետ։\n\n" +
-                              "Թարմացնելուց հետո հին ֆայլերը մինչև հաջորդ թարմացումը կպահվեն Temp\\{1} պանակում, իսկ հին տարբերակն այլևս չի տեսնի իր կարգավորումները, մինչև դրանք ձեռքով չվերադարձվեն։\n\n" +
+                              "Թարմացնելուց հետո հին ֆայլերը մինչև հաջորդ թարմացումը կպահվեն Backup\\{1} պանակում, իսկ հին տարբերակն այլևս չի տեսնի իր կարգավորումները, մինչև դրանք ձեռքով չվերադարձվեն։\n\n" +
                               "Եթե հիմա չեք ուզում թարմացնել, փակեք ծրագիրը և շարունակեք աշխատել հին տարբերակով. ոչինչ չի փոխվի։", program.GetName().Version, data.ProgramVersion),
                 buttons);
             if (answer < 0 || buttons[answer] == exit) return false;

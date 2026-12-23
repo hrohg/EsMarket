@@ -6,6 +6,7 @@ using System.Windows;
 using CashReg.Helper;
 using CashReg.Interfaces;
 using ES.Business.Managers;
+using ES.Common.Helpers;
 using ES.Common.Managers;
 using ES.Data.Models;
 using UserControls.ViewModels.Invoices;
@@ -55,10 +56,10 @@ namespace UserControls.Helpers
             return new EcrServer(config);
         }
 
-        /// <summary>Folder of the ECR log files when no other folder is set: %TEMP%\ESS\ECR</summary>
+        /// <summary>Folder of the ECR log files when no other folder is set: %localappdata%\ESS\EsMarket\Temp\Logs\ECR</summary>
         public static string DefaultEcrLogDirectory
         {
-            get { return Path.Combine(Path.GetTempPath(), "ESS", "ECR"); }
+            get { return PathHelper.EcrLogPath; }
         }
 
         /// <summary>

@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 
 namespace ES.Common.Helpers
@@ -11,12 +13,15 @@ namespace ES.Common.Helpers
     ///   Personal\{member id}\      member of a personal server
     ///   Central\{member id}\       member of the central server
     ///   Demo\                      demo version
-    ///   Temp\{program version}\    files of the previous versions, to be deleted later
+    ///   Backup\{program version}\  files of the previous version
+    ///   Temp\                      files that can be deleted at any time: the ones that are being written
+    ///   Temp\Logs\                 daily logs: ECR, and what was deleted by StorageManager
     /// Personal, Central and Demo have the same folders:
     ///   Config\   settings
     ///   Data\     data that must not be lost
     ///   Drafts\   invoices that are not saved yet
     ///   Cache\    files that can be deleted, they are created again
+    /// How long the files are kept: <see cref="StorageManager"/>.
     /// When the files change so that the other version can not use them, increase <see cref="DataVersionManager.CurrentDataVersion"/>.
     /// </summary>
     public class PathHelper
@@ -24,7 +29,9 @@ namespace ES.Common.Helpers
         private const string PersonalFolderName = "Personal";
         private const string CentralFolderName = "Central";
         private const string DemoFolderName = "Demo";
+        private const string BackupFolderName = "Backup";
         private const string TempFolderName = "Temp";
+        private const string LogsFolderName = "Logs";
 
         internal const string ConfigFolderName = "Config";
         internal const string DataFolderName = "Data";
@@ -39,9 +46,35 @@ namespace ES.Common.Helpers
         {
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Constants.CompanyName, Constants.EsMarketAppName); }
         }
+        internal static string BackupPath
+        {
+            get { return Path.Combine(RootPath, BackupFolderName); }
+        }
         internal static string TempPath
         {
             get { return Path.Combine(RootPath, TempFolderName); }
+        }
+        internal static string LogsPath
+        {
+            get { return Path.Combine(TempPath, LogsFolderName); }
+        }
+        /// <summary>ECR log files when no other folder is set</summary>
+        public static string EcrLogPath
+        {
+            get { return Path.Combine(LogsPath, "ECR"); }
+        }
+        /// <summary>The previous default folder of the ECR log files: %TEMP%\ESS\ECR</summary>
+        internal static string PreviousEcrLogPath
+        {
+            get { return Path.Combine(Path.GetTempPath(), Constants.CompanyName, "ECR"); }
+        }
+        /// <summary>Folders of all members that have local files, the demo included</summary>
+        internal static List<string> GetMemberFolders()
+        {
+            var folders = new[] { PersonalFolderName, CentralFolderName }.Select(s => Path.Combine(RootPath, s)).Where(Directory.Exists).SelectMany(Directory.GetDirectories).ToList();
+            var demo = Path.Combine(RootPath, DemoFolderName);
+            if (Directory.Exists(demo)) folders.Add(demo);
+            return folders;
         }
         /// <summary>Folder of the member in the root folder</summary>
         internal static string GetMemberFolder(long memberId, bool isCentral)
@@ -90,6 +123,10 @@ namespace ES.Common.Helpers
         {
             return GetCommonFilePath("Version", Constants.XmlFileExtantion);
         }
+        internal static string GetStorageLogFilePath()
+        {
+            return GetFilePath(LogsPath, string.Format("storage_{0:yyyyMMdd}", DateTime.Today), "log");
+        }
         #endregion Common files
 
         #region Member files
@@ -114,10 +151,10 @@ namespace ES.Common.Helpers
         {
             return CreateFolder(Path.Combine(RootPath, GetMemberFolder(memberId, isCentral ?? IsCentralServer), DraftsFolderName));
         }
-        public static string GetMemberDraftFilePath(Guid invoiceId, long memberId)
+        public static string GetMemberDraftFilePath(Guid draftId, long memberId)
         {
             var path = GetMemberDraftsPath(memberId);
-            return string.IsNullOrEmpty(path) ? null : string.Format(@"{0}\_${1}.{2}", path, invoiceId, Constants.XmlFileExtantion);
+            return string.IsNullOrEmpty(path) ? null : string.Format(@"{0}\_${1}.{2}", path, draftId, Constants.XmlFileExtantion);
         }
         #endregion Member files
 

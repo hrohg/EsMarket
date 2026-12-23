@@ -82,6 +82,9 @@ namespace ES.Data.Models
             set
             {
                 _product = value;
+                RaisePropertyChanged(() => IsProductMissing);
+                RaisePropertyChanged(() => IsProductDisabled);
+                RaisePropertyChanged(() => ProductProblem);
                 if (_product == null) return;
 
                 ProductId = _product.Id;
@@ -181,7 +184,7 @@ namespace ES.Data.Models
         public bool HasDiscount { get { return _discount.HasValue; } }
         public decimal? Discount
         {
-            get { return _discount ?? decimal.Round((decimal)(Price > 0 ? (100 * ProductPrice / Price - 100) : 0), 2); }
+            get { return _discount ?? decimal.Round((decimal)(Price > 0 && ProductPrice != null ? (100 * ProductPrice / Price - 100) : 0), 2); }
             set
             {
                 _discount = value;
@@ -220,6 +223,21 @@ namespace ES.Data.Models
                 var isValid = Product != null && (Ecr.Manager.Helpers.MarkHelper.GetEmarkExciseList().All(s => !string.Equals(s, Product.HcdCs)) || AdditionalData.EMarks.Count == Quantity);
                 return isValid;
                 //return AdditionalData.EMarks.Count == Quantity;
+            }
+        }
+        /// <summary>The product is not found: the invoice can be neither saved nor approved with this line</summary>
+        [XmlIgnore]
+        public bool IsProductMissing { get { return Product == null; } }
+        /// <summary>The product is not active any more. It does not matter for an approved invoice.</summary>
+        [XmlIgnore]
+        public bool IsProductDisabled { get { return Product != null && !Product.IsEnabled && (Invoice == null || !Invoice.IsApproved); } }
+        [XmlIgnore]
+        public string ProductProblem
+        {
+            get
+            {
+                return IsProductMissing ? "Ապրանքը չի գտնվել։ Ապրանքագիրը պահպանելու համար հեռացրեք այս տողը։"
+                    : IsProductDisabled ? "Ապրանքն այլևս ակտիվ չէ։" : null;
             }
         }
         [XmlIgnore]

@@ -1,0 +1,66 @@
+﻿<Window x:Class="UserControls.Views.Windows.InvoiceDraftsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Չպահպանված ապրանքագրեր" Width="860" Height="420" MinWidth="600" MinHeight="260"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="pack://application:,,,/Shared;component/Images/Cart.png">
+    <Window.Resources>
+        <Style x:Key="FooterButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="Auto"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="MinWidth" Value="90"/>
+            <Setter Property="Padding" Value="8 0"/>
+            <Setter Property="Margin" Value="6 0 0 0"/>
+        </Style>
+        <Style x:Key="NumberStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Margin" Value="4 0"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="12">
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0 0 0 8"
+                   Text="Այս ապրանքագրերը պահպանված չեն։ Բացված սևագիրը կմնա այստեղ, մինչև այն պահպանեք կամ հեռացնեք։"/>
+        <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0 10 0 0">
+            <Button DockPanel.Dock="Left" x:Name="DeleteButton" Content="Հեռացնել ընտրվածները" Margin="0" Style="{StaticResource FooterButtonStyle}" Command="{Binding DeleteCommand}"/>
+            <Button DockPanel.Dock="Right" Content="Փակել" Style="{StaticResource FooterButtonStyle}" Command="{Binding CloseCommand}" IsCancel="True"/>
+            <Button DockPanel.Dock="Right" x:Name="OpenButton" Content="Բացել ընտրվածները" Style="{StaticResource FooterButtonStyle}" Command="{Binding OpenCommand}"/>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Message}" TextWrapping="Wrap" Foreground="Red" Margin="0 8 0 0">
+            <TextBlock.Style>
+                <Style TargetType="{x:Type TextBlock}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Message}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <CheckBox DockPanel.Dock="Top" x:Name="SelectAll" Content="Ընտրել բոլորը" IsChecked="{Binding IsAllSelected}" IsEnabled="{Binding HasItems}" Margin="4 0 0 6"/>
+        <DataGrid x:Name="Drafts" ItemsSource="{Binding Items}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Single" SelectionUnit="FullRow">
+            <DataGrid.RowStyle>
+                <Style TargetType="{x:Type DataGridRow}">
+                    <EventSetter Event="MouseDoubleClick" Handler="OnRowDoubleClick"/>
+                </Style>
+            </DataGrid.RowStyle>
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Width="30">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Տեսակ" Binding="{Binding Type, Mode=OneWay}" IsReadOnly="True" Width="130"/>
+                <DataGridTextColumn Header="Համար" Binding="{Binding Number, Mode=OneWay}" IsReadOnly="True" Width="90"/>
+                <DataGridTextColumn Header="Գործընկեր" Binding="{Binding Partner, Mode=OneWay}" IsReadOnly="True" Width="*"/>
+                <DataGridTextColumn Header="Փոփոխված է" Binding="{Binding ModifiedDate, Mode=OneWay, StringFormat=dd.MM.yyyy HH:mm}" IsReadOnly="True" Width="115"/>
+                <DataGridTextColumn Header="Տողեր" Binding="{Binding Count, Mode=OneWay}" ElementStyle="{StaticResource NumberStyle}" IsReadOnly="True" Width="55"/>
+                <DataGridTextColumn Header="Գումար" Binding="{Binding Total, Mode=OneWay, StringFormat=N2}" ElementStyle="{StaticResource NumberStyle}" IsReadOnly="True" Width="95"/>
+                <DataGridTextColumn Header="Նշումներ" Binding="{Binding Notes, Mode=OneWay}" IsReadOnly="True" Width="110"/>
+                <DataGridTextColumn Header="Վիճակ" Binding="{Binding State, Mode=OneWay}" IsReadOnly="True" Width="100"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

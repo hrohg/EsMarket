@@ -4169,21 +4169,6 @@ namespace ES.Business.Managers
 
         #endregion
 
-        public static bool AutoSaveInvoice(SerializableInvoice invoice)
-        {
-            if (invoice == null) return false;
-            try
-            {
-                var filePath = PathHelper.GetMemberDraftFilePath(invoice.Invoice.Id, ApplicationManager.Member.Id);
-                return !string.IsNullOrEmpty(filePath) && XmlManager.Save(invoice, filePath);
-            }
-            catch (Exception)
-            {
-                //Ignore
-                return false;
-            }
-        }
-
         //public static void AutoSave(InvoiceModel invoice, List<InvoiceItemsModel> invoiceItems)
         //{
         //    string filePath = PathHelper.GetMemberDraftFilePath(invoice.Id, ApplicationManager.Member.Id);
@@ -4203,26 +4188,6 @@ namespace ES.Business.Managers
         //        fs.Close();
         //    }
         //}
-        public static List<SerializableInvoice> LoadAutosavedInvoices()
-        {
-            var tempFilesPath = PathHelper.GetMemberDraftsPath(ApplicationManager.Member.Id);
-            var invoices = new List<SerializableInvoice>();
-            if (!string.IsNullOrEmpty(tempFilesPath) && Directory.Exists(tempFilesPath))
-            {
-                foreach (var filePath in Directory.GetFiles(tempFilesPath))
-                {
-                    if (File.Exists(filePath))
-                    {
-                        var invoice = XmlManager.Load<SerializableInvoice>(filePath);
-                        if (invoice == null) continue;
-                        invoices.Add(invoice);
-                        File.Delete(filePath);
-                    }
-                }
-            }
-            return invoices;
-        }
-
         public static List<InvoiceItemsModel> GetSaleInvoiceByProductId(Guid productId, Guid partnerId, decimal count)
         {
             return TryGetPurchaseInvoiceItemsByProductId(productId, partnerId, count).Select(Convert).ToList();
@@ -4231,21 +4196,6 @@ namespace ES.Business.Managers
         {
             return TryGetSaleInvoiceItemsByProductId(productId, partnerId, count).Select(Convert).ToList();
         }
-        public static bool RemoveAutoSaveInvoice(Guid id)
-        {
-            string filePath = PathHelper.GetMemberDraftFilePath(id, ApplicationManager.Member.Id);
-            try
-            {
-                if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return false;
-                File.Delete(filePath);
-                return true;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
         public static decimal GetInvoiceCost(Guid invoiceId)
         {
             using (var db = GetDataContext())

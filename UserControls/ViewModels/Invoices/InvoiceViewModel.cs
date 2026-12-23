@@ -29,6 +29,7 @@ using System.Windows.Threading;
 using System.Xml.Serialization;
 using UserControls.Helpers;
 using UserControls.Views.ReceiptTickets.Views;
+using UserControls.Views.Windows;
 using ExcelImportManager = ES.Business.ExcelManager.ExcelImportManager;
 using ProductModel = ES.Data.Models.Products.ProductModel;
 using ReceiptTicketViewModel = UserControls.Views.ReceiptTickets.SaleInvoiceSmallTicketViewModel;
@@ -466,12 +467,17 @@ namespace UserControls.ViewModels.Invoices
         // Serializes auto-save writes and deletes so they can never touch the file concurrently.
         private readonly SemaphoreSlim _autoSaveLock = new SemaphoreSlim(1, 1);
         private CancellationTokenSource _autoSaveCts;
-        // Id the auto-save file was last written under; Invoice can be replaced with a new Id (import, reload).
-        private Guid _autoSavedInvoiceId;
+        // The draft has its own id: Invoice can be replaced (import, reload), and another draft of the same invoice must not be overwritten.
+        private Guid _draftId = Guid.NewGuid();
+        // Marks the draft as open for the other copies of the program
+        private IDisposable _draftLock;
+        private bool _isClosed;
 
         private async void OnAutoSaveAsync()
         {
-            if (Invoice.Id == Guid.Empty || Invoice.InvoiceTypeId == 0 || Invoice.IsApproved || !IsModified)
+            // While the draft is being opened the file has more than the invoice
+            if (_isDraftLoading) return;
+            if (_isClosed || Invoice.Id == Guid.Empty || Invoice.InvoiceTypeId == 0 || Invoice.IsApproved || !IsModified)
             {
                 _autoSaveCts?.Cancel();
                 return;
@@ -486,11 +492,12 @@ namespace UserControls.ViewModels.Invoices
             {
                 // Debounce: coalesce rapid consecutive modifications into a single write.
                 await Task.Delay(AutoSaveDelayMilliseconds, token);
-                await _autoSaveLock.WaitAsync(token);
+                // Not on the UI thread: closing waits there for the lock to be released
+                await _autoSaveLock.WaitAsync(token).ConfigureAwait(false);
                 try
                 {
                     if (token.IsCancellationRequested) return;
-                    await Task.Run(() => OnAutoSave(token));
+                    await Task.Run(() => OnAutoSave(token)).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -503,6 +510,21 @@ namespace UserControls.ViewModels.Invoices
             }
         }
 
+        /// <summary>The invoice is closed, but it stays a draft</summary>
+        private bool KeepDraft()
+        {
+            _autoSaveCts?.Cancel();
+            if (!_autoSaveLock.Wait(TimeSpan.FromSeconds(3))) return false;
+            try
+            {
+                return InvoiceDraftsManager.Save(_draftId, new SerializableInvoice(Invoice, InvoiceItems.ToList()));
+            }
+            finally
+            {
+                _autoSaveLock.Release();
+            }
+        }
+
         private void OnAutoSave(CancellationToken token)
         {
             SerializableInvoice invoice;
@@ -512,49 +534,49 @@ namespace UserControls.ViewModels.Invoices
                 invoice = new SerializableInvoice(Invoice, InvoiceItems.ToList());
             }
 
-            if (_autoSavedInvoiceId != Guid.Empty && _autoSavedInvoiceId != invoice.Invoice.Id)
-            {
-                InvoicesManager.RemoveAutoSaveInvoice(_autoSavedInvoiceId);
-            }
-
-            if (token.IsCancellationRequested) return;
-            if (InvoicesManager.AutoSaveInvoice(invoice))
-            {
-                _autoSavedInvoiceId = invoice.Invoice.Id;
-            }
+            if (_draftLock == null) _draftLock = InvoiceDraftsManager.TryLock(_draftId);
+            InvoiceDraftsManager.Save(_draftId, invoice);
         }
 
         private async void OnDeleteAutoSaveAsync()
         {
             _autoSaveCts?.Cancel();
+            // Nothing is written yet
+            if (_autoSaveCts == null && _draftLock == null) return;
 
+            var draftId = _draftId;
             try
             {
-                await Task.Run(() => DeleteAutoSave());
+                await Task.Run(() => DeleteDraft(draftId));
             }
             catch (Exception)
             {
-                // Deletion is best effort; a leftover file is re-offered on next start.
+                // Deletion is best effort; a leftover file is shown in the list of the drafts.
             }
         }
 
-        private void DeleteAutoSave()
+        /// <summary>The invoice is saved, or the user has decided not to save it</summary>
+        private void DeleteDraft(Guid draftId)
         {
-            _autoSaveCts?.Cancel();
             if (!_autoSaveLock.Wait(TimeSpan.FromSeconds(3))) return;
             try
             {
-                InvoicesManager.RemoveAutoSaveInvoice(Invoice.Id);
-                if (_autoSavedInvoiceId != Guid.Empty && _autoSavedInvoiceId != Invoice.Id)
-                {
-                    InvoicesManager.RemoveAutoSaveInvoice(_autoSavedInvoiceId);
-                }
-                _autoSavedInvoiceId = Guid.Empty;
+                // Meanwhile it is modified again, or another draft is opened
+                if (draftId != _draftId || (IsModified && !_isClosed)) return;
+                InvoiceDraftsManager.Remove(draftId);
+                ReleaseDraft();
             }
             finally
             {
                 _autoSaveLock.Release();
             }
+        }
+
+        private void ReleaseDraft()
+        {
+            if (_draftLock == null) return;
+            _draftLock.Dispose();
+            _draftLock = null;
         }
 
         #endregion Auto save
@@ -793,8 +815,15 @@ namespace UserControls.ViewModels.Invoices
             RaisePropertyChanged(() => InvoiceItem);
         }
 
+        protected bool HasMissingProducts { get { return InvoiceItems.Any(s => s.IsProductMissing); } }
+
         protected bool Save()
         {
+            if (HasMissingProducts)
+            {
+                MessageManager.ShowMessage("Կարմիրով նշված ապրանքները չեն գտնվել։ Ապրանքագիրը պահպանելու համար հեռացրեք այդ տողերը։", "Գործողության ընդհատում");
+                return false;
+            }
             if (Invoice.ApproveDate != null || !InvoiceItems.Any())
             {
                 DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Send, () =>
@@ -818,7 +847,7 @@ namespace UserControls.ViewModels.Invoices
 
         protected virtual bool CanApprove(object o)
         {
-            return (!IsLoading && !Invoice.IsApproved && HasItems);
+            return (!IsLoading && !Invoice.IsApproved && HasItems && !HasMissingProducts);
         }
 
         protected abstract void OnApprove(object o);
@@ -1215,26 +1244,32 @@ namespace UserControls.ViewModels.Invoices
             IsActive = true;
             if (IsModified)
             {
-                var result = MessageManager.ShowMessage("Ապրանքագիրը փոփոխված է։ Դուք ցանկանու՞մ եք պահպանել փոփոխությունները։", "Պահպանել", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
-                switch (result)
+                switch (InvoiceCloseWindow.Show(this))
                 {
-                    case MessageBoxResult.OK:
+                    case InvoiceCloseAction.Save:
                         if (!Save()) return false;
                         break;
-                    case MessageBoxResult.None:
-                    case MessageBoxResult.Cancel:
-                        return false;
-                    case MessageBoxResult.Yes:
-                        if (!Save()) return false;
-                        break;
-                    case MessageBoxResult.No:
-                        if (!ApplicationManager.IsInRole(UserRoleEnum.Seller) && ApplicationManager.IsInRole(UserRoleEnum.JuniorSeller)) return false;
+                    case InvoiceCloseAction.KeepDraft:
+                        if (!KeepDraft())
+                        {
+                            MessageManager.ShowMessage("Սևագիրը գրել չհաջողվեց։ Ապրանքագիրը մնում է բաց։", "Սևագիր");
+                            return false;
+                        }
+                        _isClosed = true;
+                        ReleaseDraft();
+                        return base.Close();
+                    case InvoiceCloseAction.Discard:
+                        if (!InvoiceDraftsManager.CanDiscard) return false;
                         break;
                     default:
-                        throw new ArgumentOutOfRangeException();
+                        return false;
                 }
-                DeleteAutoSave();
+                _isClosed = true;
+                _autoSaveCts?.Cancel();
+                DeleteDraft(_draftId);
             }
+            _isClosed = true;
+            ReleaseDraft();
             return base.Close();
         }
 
@@ -1432,33 +1467,105 @@ namespace UserControls.ViewModels.Invoices
             invoiceItem.Code = product.Code;
         }
 
-        public void ReloadAsync(SerializableInvoice invoice)
+        #region Draft
+        private bool _isDraftLoading;
+
+        /// <summary>
+        /// Opens the draft. It stays a draft until the invoice is saved or the user decides not to save it.
+        /// </summary>
+        /// <returns>False if it is already open</returns>
+        public bool OpenDraft(InvoiceDraft draft)
         {
+            var draftLock = InvoiceDraftsManager.TryLock(draft.Id);
+            if (draftLock == null) return false;
+            _autoSaveCts?.Cancel();
+            _draftId = draft.Id;
+            _draftLock = draftLock;
+            _isDraftLoading = true;
+            IsLoading = true;
+            // Known at once: the same invoice must not be opened twice
+            Invoice.Reload(draft.Content.Invoice, ApplicationManager.Member.Id);
+
             new Thread(() =>
             {
-                CashManager.Instance.WaitWhileUpdateing();
-                DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Send, () => { Reload(invoice); });
-            }).Start();
-
-        }
-        private void Reload(SerializableInvoice invoice)
-        {
-            Invoice.Reload(invoice.Invoice, ApplicationManager.Member.Id);
-            foreach (var invoiceItemsModel in invoice.InvoiceItems)
-            {
-                var code = invoiceItemsModel.Code;
-                var quantity = invoiceItemsModel.Quantity;
-                SetInvoiceItem(code);
-                if (InvoiceItem.Product == null)
+                Dictionary<Guid, ProductModel> products = null;
+                PartnerModel partner = null;
+                StockModel fromStock = null, toStock = null;
+                try
                 {
-                    continue;
+                    CashManager.Instance.WaitWhileUpdateing();
+                    products = GetProducts(draft.Content.InvoiceItems.Select(s => s.ProductId).Distinct());
+                    var invoice = draft.Content.Invoice;
+                    if (invoice.PartnerId != null) partner = PartnersManager.GetPartner(invoice.PartnerId);
+                    if (invoice.FromStockId != null) fromStock = StockManager.GetStock(invoice.FromStockId);
+                    if (invoice.ToStockId != null) toStock = StockManager.GetStock(invoice.ToStockId);
                 }
-                InvoiceItem.Quantity = quantity;
-                InvoiceItem.Price = invoiceItemsModel.Price;
-                InvoiceItem.DisplayOrder = (short)(InvoiceItems.Count + 1);
-                AddInvoiceItem();
-                InvoiceItem = new InvoiceItemsModel();
-            }
+                catch (Exception ex)
+                {
+                    MessageManager.OnMessage(ex.Message, MessageTypeEnum.Warning);
+                }
+                DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.Send, () => LoadDraft(draft, products ?? new Dictionary<Guid, ProductModel>(), partner, fromStock, toStock));
+            }) { IsBackground = true }.Start();
+            return true;
         }
+
+        private static Dictionary<Guid, ProductModel> GetProducts(IEnumerable<Guid> ids)
+        {
+            var cache = CashManager.Instance.GetProducts() ?? new List<ProductModel>();
+            var products = new Dictionary<Guid, ProductModel>();
+            foreach (var id in ids)
+            {
+                var product = cache.FirstOrDefault(s => s.Id == id) ?? ProductsManager.GetProduct(id);
+                if (product != null && product.Id == id) products.Add(id, product);
+            }
+            return products;
+        }
+
+        private void LoadDraft(InvoiceDraft draft, Dictionary<Guid, ProductModel> products, PartnerModel partner, StockModel fromStock, StockModel toStock)
+        {
+            if (_isClosed) return;
+            try
+            {
+                if (fromStock != null) FromStock = fromStock;
+                if (toStock != null) ToStock = toStock;
+                // Before the items: it changes the prices
+                if (partner != null) Partner = partner;
+
+                foreach (var item in draft.Content.InvoiceItems)
+                {
+                    ProductModel product;
+                    // If it is not found the line stays without a product and is marked in the list
+                    products.TryGetValue(item.ProductId, out product);
+                    var invoiceItem = new InvoiceItemsModel(Invoice, product)
+                    {
+                        Id = item.Id,
+                        ProductId = item.ProductId,
+                        Code = item.Code,
+                        Description = item.Description,
+                        ProductItemId = item.ProductItemId,
+                        StockId = item.StockId,
+                        DisplayOrder = item.DisplayOrder,
+                        Quantity = item.Quantity,
+                        CostPrice = item.CostPrice,
+                        Price = item.Price,
+                        ExpiryDate = item.ExpiryDate,
+                        Note = item.Note
+                    };
+                    foreach (var eMark in item.AdditionalData.EMarks) invoiceItem.AdditionalData.EMarks.Add(eMark);
+                    InvoiceItems.Add(invoiceItem);
+                }
+            }
+            finally
+            {
+                _isDraftLoading = false;
+                IsLoading = false;
+                IsModified = true;
+                RaisePropertyChanged(() => IsInvoiceItemEnabled);
+            }
+            RaisePropertyChanged("Title");
+            RaisePropertyChanged("Notes");
+            if (HasMissingProducts) MessageManager.OnMessage("Սևագրի որոշ ապրանքներ չեն գտնվել։ Դրանք ցուցակում նշված են կարմիրով։", MessageTypeEnum.Warning);
+        }
+        #endregion Draft
     }
 }

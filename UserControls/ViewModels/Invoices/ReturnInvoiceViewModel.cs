@@ -108,7 +108,7 @@ namespace UserControls.ViewModels.Invoices
             foreach (InvoiceItemsModel invoiceItem in InvoiceItems)
             {
                 decimal discount = 0;
-                if (Partner != null && (Partner.PartnersTypeId != (short)PartnerType.Dealer || !invoiceItem.Product.HasDealerPrice))
+                if (Partner != null && (Partner.PartnersTypeId != (short)PartnerType.Dealer || invoiceItem.Product == null || !invoiceItem.Product.HasDealerPrice))
                     discount = Invoice.Discount == 0 ? 0 : invoiceItem.Discount ?? Invoice.Discount ?? 0;
 
                 var price = invoiceItem.Price ?? 0; //(invoiceItem.Price ?? 0) * (1 - discount / 100);

@@ -140,15 +140,20 @@
             </StackPanel>
             <extendedControls:ExtendedDataGrid Grid.Row="1" x:Name="DgInvoiceItems" ItemsSource="{Binding InvoiceItems}" SelectedItem="{Binding SelectedInvoiceItem}" VerticalContentAlignment="Stretch" CanUserAddRows="False" CanUserDeleteRows="False" AutoGenerateColumns="False"  FontSize="18" >
                 <DataGrid.Resources>
-                    <Style x:Key="CellRightAlign">
-                        <Setter Property="Control.HorizontalAlignment" Value="Right" />
-                    </Style>
+                    <ResourceDictionary>
+                        <ResourceDictionary.MergedDictionaries>
+                            <ResourceDictionary Source="/UserControls;component/Views/Invoices/InvoiceItemRowStyle.xaml"/>
+                        </ResourceDictionary.MergedDictionaries>
+                        <Style x:Key="CellRightAlign">
+                            <Setter Property="Control.HorizontalAlignment" Value="Right" />
+                        </Style>
+                    </ResourceDictionary>
                 </DataGrid.Resources>
                 <DataGrid.InputBindings>
                     <KeyBinding Key="Delete" Command="{Binding RemoveInvoiceItemsCommand}" CommandParameter="{Binding ElementName=DgInvoiceItems, Path=SelectedItems}"/>
                 </DataGrid.InputBindings>
                 <DataGrid.RowStyle>
-                    <Style TargetType="DataGridRow">
+                    <Style TargetType="DataGridRow" BasedOn="{StaticResource InvoiceItemRowStyle}">
                         <Setter Property="ContextMenu" Value="{DynamicResource DataGridRowContextMenuStyle}"/>
                     </Style>
                 </DataGrid.RowStyle>

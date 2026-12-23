@@ -198,6 +198,18 @@ namespace ES.Data.Models
             CreatorId = invoice.CreatorId;
             MemberId = memberId;
             Notes = invoice.Notes;
+            ProviderName = invoice.ProviderName;
+            ProviderJuridicalAddress = invoice.ProviderJuridicalAddress;
+            ProviderAddress = invoice.ProviderAddress;
+            ProviderBank = invoice.ProviderBank;
+            ProviderBankAccount = invoice.ProviderBankAccount;
+            ProviderTaxRegistration = invoice.ProviderTaxRegistration;
+            RecipientName = invoice.RecipientName;
+            RecipientJuridicalAddress = invoice.RecipientJuridicalAddress;
+            RecipientAddress = invoice.RecipientAddress;
+            RecipientBank = invoice.RecipientBank;
+            RecipientBankAccount = invoice.RecipientBankAccount;
+            RecipientTaxRegistration = invoice.RecipientTaxRegistration;
         }
         //public void SetDiscountBond(decimal? value)
         //{

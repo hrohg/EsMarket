@@ -9,7 +9,7 @@ namespace ES.Common.Helpers
 {
     /// <summary>
     /// Updates the data of the previous versions (%localappdata%\EsMarket and %temp%\EsMarket) to the folders of <see cref="PathHelper"/>.
-    /// The files are copied and compared, then the previous ones are moved to Temp\{previous program version} with their own names,
+    /// The files are copied and compared, then the previous ones are moved to Backup\{previous program version} with their own names,
     /// so that they can be put back by hand to use the previous version again.
     /// </summary>
     public static class PreviousDataManager
@@ -75,7 +75,7 @@ namespace ES.Common.Helpers
                 var items = group.ToList();
                 steps.Add(new LoadingStep(string.Format("Համակարգ {0}", group.Key), () => CopyMemberFiles(items, getServerTypes()), true));
             }
-            steps.Add(new LoadingStep("Հին ֆայլերի պահպանում", () => MoveToTemp(files, previousVersion, getServerTypes()), true));
+            steps.Add(new LoadingStep("Հին ֆայլերի պահպանում", () => MoveToBackup(files, previousVersion, getServerTypes()), true));
             steps.Add(new LoadingStep("Ավարտ", onUpdated, true));
             return steps;
         }
@@ -171,36 +171,28 @@ namespace ES.Common.Helpers
             if (string.IsNullOrEmpty(path)) throw new IOException("The folder can not be created.");
             // Already updated by another copy of the program
             if (!File.Exists(previousPath) && File.Exists(path)) return;
-            // Copied aside and then renamed: an interrupted copy never looks like a ready file
-            var copy = string.Format("{0}.{1}.tmp", path, Guid.NewGuid().ToString("N"));
-            try
+            StorageManager.Write(path, copy =>
             {
                 File.Copy(previousPath, copy);
                 if (!File.ReadAllBytes(previousPath).SequenceEqual(File.ReadAllBytes(copy))) throw new IOException("The copy is different from the file.");
-                if (File.Exists(path)) File.Replace(copy, path, null);
-                else File.Move(copy, path);
-            }
-            finally
-            {
-                if (File.Exists(copy)) File.Delete(copy);
-            }
+            });
         }
         #endregion Update
 
-        #region Temp
-        private static void MoveToTemp(List<PreviousFile> files, string previousVersion, Tuple<bool, bool> serverTypes)
+        #region Backup
+        private static void MoveToBackup(List<PreviousFile> files, string previousVersion, Tuple<bool, bool> serverTypes)
         {
             var section = GetSections(serverTypes).First();
             // The file can have been moved already, before the update was interrupted or repeated
-            var items = files.Where(s => File.Exists(s.Path)).Select(s => Tuple.Create(s, GetTempFilePath(s, section))).ToList();
+            var items = files.Where(s => File.Exists(s.Path)).Select(s => Tuple.Create(s, GetBackupFilePath(s, section))).ToList();
             if (!items.Any()) return;
 
-            var root = GetTempFolder(previousVersion, items.Select(s => s.Item2).ToList());
+            var root = GetBackupFolder(previousVersion, items.Select(s => s.Item2).ToList());
             Directory.CreateDirectory(root);
 
             // Before the move: whatever happens then, it is known where the files are from
             var text = new StringBuilder();
-            if (!File.Exists(Path.Combine(root, TempDataManager.RestoreFileName)))
+            if (!File.Exists(Path.Combine(root, StorageManager.RestoreFileName)))
             {
                 text.AppendLine(string.Format("ES Market {0} և ավելի հին տարբերակների ֆայլերը։", previousVersion));
                 text.AppendLine();
@@ -215,7 +207,7 @@ namespace ES.Common.Helpers
             }
             text.AppendLine(DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
             foreach (var item in items) text.AppendLine(string.Format("{0}  ->  {1}", item.Item2, item.Item1.Path));
-            File.AppendAllText(Path.Combine(root, TempDataManager.RestoreFileName), text.ToString(), Encoding.UTF8);
+            File.AppendAllText(Path.Combine(root, StorageManager.RestoreFileName), text.ToString(), Encoding.UTF8);
 
             // All or nothing: if the user gives up, the previous version must find all its files
             var moved = new List<Tuple<string, string>>();
@@ -233,13 +225,13 @@ namespace ES.Common.Helpers
                     // It can be created again, so it does not stop the update
                     if (item.Item1.Kind == FileKind.Cache) continue;
                     foreach (var file in moved) MoveBack(file.Item2, file.Item1, root);
-                    DeleteEmptyArchive(root);
+                    DeleteEmptyBackup(root);
                     throw;
                 }
             }
         }
 
-        /// <summary>One file that can not be put back must not leave the others in Temp. Its place is written in the text file.</summary>
+        /// <summary>One file that can not be put back must not leave the others in Backup. Its place is written in the text file.</summary>
         private static void MoveBack(string path, string previousPath, string root)
         {
             try
@@ -250,8 +242,8 @@ namespace ES.Common.Helpers
             {
                 try
                 {
-                    // This archive is not deleted later
-                    File.AppendAllText(Path.Combine(root, TempDataManager.NotRestoredFileName), string.Format("{0}  ->  {1}{2}", path, previousPath, Environment.NewLine), Encoding.UTF8);
+                    // This backup is not deleted later
+                    File.AppendAllText(Path.Combine(root, StorageManager.NotRestoredFileName), string.Format("{0}  ->  {1}{2}", path, previousPath, Environment.NewLine), Encoding.UTF8);
                 }
                 catch (Exception)
                 {
@@ -260,12 +252,12 @@ namespace ES.Common.Helpers
             }
         }
 
-        /// <summary>After a failed update there is nothing to keep, and the archive must not take the place of the real last one</summary>
-        private static void DeleteEmptyArchive(string root)
+        /// <summary>After a failed update there is nothing to keep, and the backup must not take the place of the real last one</summary>
+        private static void DeleteEmptyBackup(string root)
         {
             try
             {
-                if (Directory.GetFiles(root, "*", SearchOption.AllDirectories).All(s => Path.GetFileName(s) == TempDataManager.RestoreFileName)) Directory.Delete(root, true);
+                if (Directory.GetFiles(root, "*", SearchOption.AllDirectories).All(s => Path.GetFileName(s) == StorageManager.RestoreFileName)) Directory.Delete(root, true);
             }
             catch (Exception)
             {
@@ -274,7 +266,7 @@ namespace ES.Common.Helpers
         }
 
         /// <summary>The same folders as in the main place, the previous file names</summary>
-        private static string GetTempFilePath(PreviousFile file, bool isCentral)
+        private static string GetBackupFilePath(PreviousFile file, bool isCentral)
         {
             var name = Path.GetFileName(file.Path);
             switch (file.Kind)
@@ -293,16 +285,16 @@ namespace ES.Common.Helpers
             }
         }
 
-        /// <summary>Temp\{version}, or Temp\{version} (2) if the first one already has these files from a previous update</summary>
-        private static string GetTempFolder(string version, List<string> files)
+        /// <summary>Backup\{version}, or Backup\{version} (2) if the first one already has these files from a previous update</summary>
+        private static string GetBackupFolder(string version, List<string> files)
         {
             for (var i = 1; ; i++)
             {
-                var folder = Path.Combine(PathHelper.TempPath, i == 1 ? version : string.Format("{0} ({1})", version, i));
+                var folder = Path.Combine(PathHelper.BackupPath, i == 1 ? version : string.Format("{0} ({1})", version, i));
                 if (!files.Any(s => File.Exists(Path.Combine(folder, s)))) return folder;
             }
         }
 
-        #endregion Temp
+        #endregion Backup
     }
 }

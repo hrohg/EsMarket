@@ -324,17 +324,22 @@
                 <extendedControls:ExtendedDataGrid Grid.Row="1" x:Name="DgInvoiceItems"   ItemsSource="{Binding InvoiceItems}" 
                                            SelectedItem="{Binding SelectedInvoiceItem}" VerticalContentAlignment="Stretch"
                                            CanUserAddRows="False" CanUserDeleteRows="False" AutoGenerateColumns="False"  FontSize="14" 
-                                           AlternatingRowBackground ="GhostWhite" AlternationCount="2">
+                                           AlternationCount="2">
                     <DataGrid.Resources>
-                        <Style x:Key="CellRightAlign">
-                            <Setter Property="Control.HorizontalAlignment" Value="Right" />
-                        </Style>
-                        <ContextMenu x:Key="RowMenu">
-                            <MenuItem Command="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type UserControl}}, Path=DataContext.RemoveInvoiceItemCommand}" CommandParameter="{Binding InvoiceItem.Id}" Header="Հեռացնել"/>
-                        </ContextMenu>
+                        <ResourceDictionary>
+                            <ResourceDictionary.MergedDictionaries>
+                                <ResourceDictionary Source="/UserControls;component/Views/Invoices/InvoiceItemRowStyle.xaml"/>
+                            </ResourceDictionary.MergedDictionaries>
+                            <Style x:Key="CellRightAlign">
+                                <Setter Property="Control.HorizontalAlignment" Value="Right" />
+                            </Style>
+                            <ContextMenu x:Key="RowMenu">
+                                <MenuItem Command="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type UserControl}}, Path=DataContext.RemoveInvoiceItemCommand}" CommandParameter="{Binding InvoiceItem.Id}" Header="Հեռացնել"/>
+                            </ContextMenu>
+                        </ResourceDictionary>
                     </DataGrid.Resources>
                     <DataGrid.RowStyle>
-                        <Style TargetType="DataGridRow">
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource InvoiceItemRowStyle}">
                             <Setter Property="ContextMenu" Value="{DynamicResource DataGridRowContextMenuStyle}"/>
                         </Style>
                     </DataGrid.RowStyle>

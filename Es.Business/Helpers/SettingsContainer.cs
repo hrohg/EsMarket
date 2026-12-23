@@ -48,26 +48,21 @@ namespace ES.Business.Helpers
         public bool Save()
         {
             if (string.IsNullOrEmpty(System.IO.Path.GetDirectoryName(Path))) return false;
-            // Written aside and then replaced: a failed save must not lose the list
-            var copy = string.Format("{0}.{1}.tmp", Path, Guid.NewGuid().ToString("N"));
             try
             {
-                using (var fs = new FileStream(copy, FileMode.CreateNew))
+                StorageManager.Write(Path, path =>
                 {
-                    // The passwords are encrypted only in the file
-                    new BinaryFormatter().Serialize(fs, new DataServerSettings(DataServers.Select(s => ChangePassword(s, PasswordProtector.Protect)).ToList()));
-                }
-                if (File.Exists(Path)) File.Replace(copy, Path, null);
-                else File.Move(copy, Path);
+                    using (var fs = new FileStream(path, FileMode.CreateNew))
+                    {
+                        // The passwords are encrypted only in the file
+                        new BinaryFormatter().Serialize(fs, new DataServerSettings(DataServers.Select(s => ChangePassword(s, PasswordProtector.Protect)).ToList()));
+                    }
+                });
                 return true;
             }
             catch
             {
                 return false;
-            }
-            finally
-            {
-                if (File.Exists(copy)) File.Delete(copy);
             }
         }
         public bool SetDataServer(DataServer dataServer)
@@ -122,22 +117,10 @@ namespace ES.Business.Helpers
                 }
                 catch (Exception)
                 {
-                    KeepDamagedFile();
+                    // The next registration replaces it
+                    StorageManager.KeepDamagedFile(Path);
                     return null;
                 }
-            }
-        }
-        /// <summary>The next registration replaces the file that can not be read, so a copy of it is kept</summary>
-        private static void KeepDamagedFile()
-        {
-            try
-            {
-                var copy = Path + ".damaged";
-                if (!File.Exists(copy)) File.Copy(Path, copy);
-            }
-            catch (Exception)
-            {
-                //Ignore
             }
         }
         public static bool SetDataServer(List<DataServer> dataServers)

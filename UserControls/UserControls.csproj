@@ -227,6 +227,7 @@
     <Compile Include="ViewModels\Documents\StartPageViewModel.cs" />
     <Compile Include="ViewModels\EsUserViewModel.cs" />
     <Compile Include="ViewModels\Invoices\InvoiceViewModelBase.cs" />
+    <Compile Include="ViewModels\Invoices\InvoiceDraftsViewModel.cs" />
     <Compile Include="ViewModels\Invoices\PackingListViewModel.cs" />
     <Compile Include="ViewModels\Logs\LogViewModel.cs" />
     <Compile Include="ViewModels\Logs\MessageNotificationViewModel.cs" />
@@ -348,6 +349,12 @@
       <DependentUpon>WaitingCover.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Views\Windows\InvoiceCloseWindow.xaml.cs">
+      <DependentUpon>InvoiceCloseWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Windows\InvoiceDraftsWindow.xaml.cs">
+      <DependentUpon>InvoiceDraftsWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\Windows\SaleInvoiceUserWindow.xaml.cs">
       <DependentUpon>SaleInvoiceUserWindow.xaml</DependentUpon>
     </Compile>
@@ -452,6 +459,10 @@
     <Page Include="Views\Editors\ManageStockesTemplate.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Invoices\InvoiceItemRowStyle.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\Invoices\InternalWaybillTemplate.xaml">
       <SubType>Designer</SubType>
@@ -638,6 +649,14 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\View\Views\ViewProductsTemplate.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Windows\InvoiceCloseWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Windows\InvoiceDraftsWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

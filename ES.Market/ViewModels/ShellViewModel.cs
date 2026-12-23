@@ -56,6 +56,7 @@ using UserControls.Views;
 using UserControls.Views.Accountant;
 using UserControls.Views.CustomControls;
 using UserControls.Views.View;
+using UserControls.Views.Windows;
 using ExportManager = ES.Business.Managers.ExportManager;
 using ItemsToSelect = UserControls.ControlPanel.Controls.ItemsToSelect;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -231,6 +232,7 @@ namespace ES.Market.ViewModels
         }
         public void Dispose()
         {
+            _isDisposed = true;
             ApplicationManager.CashManager.BeginCashUpdateing -= BeginCashUpdateing;
             ApplicationManager.CashManager.CashUpdated -= CashUpdated;
 
@@ -268,7 +270,8 @@ namespace ES.Market.ViewModels
                 serialPortReader.Start();
             }
 
-            LoadAutosavedInvoices();
+            // Shown when the main window is ready
+            DispatcherWrapper.Instance.BeginInvoke(DispatcherPriority.ApplicationIdle, () => { if (!_isDisposed && InvoiceDraftsManager.GetDrafts().Any(s => !s.IsOpen)) ShowDrafts(); });
             ApplicationManager.Instance.StartBackupSchadule();
         }
         private void SerialPortDataReceivedCallBack(string data)
@@ -342,44 +345,51 @@ namespace ES.Market.ViewModels
 
         }
 
-        private void LoadAutosavedInvoices()
-        {
-            var invoices = InvoicesManager.LoadAutosavedInvoices();
-            InvoiceViewModel invoiceVm = null;
-            foreach (var invoice in invoices)
-            {
-                if (invoice == null || invoice.Invoice == null || invoice.InvoiceItems == null) continue;
-                switch ((InvoiceType)invoice.Invoice.InvoiceTypeId)
-                {
-                    case InvoiceType.PurchaseInvoice:
-                        invoiceVm = new PurchaseInvoiceViewModel();
-                        break;
-                    case InvoiceType.SaleInvoice:
-                        invoiceVm = new SaleInvoiceViewModel();
-                        break;
-                    case InvoiceType.ProductOrder:
-                        invoiceVm = new PurchaseInvoiceViewModel();
-                        break;
-                    case InvoiceType.MoveInvoice:
-                        invoiceVm = new InternalWaybillViewModel();
-                        break;
-                    case InvoiceType.InventoryWriteOff:
-                        invoiceVm = new InventoryWriteOffViewModel();
-                        break;
-                    case InvoiceType.ReturnFrom:
-                        invoiceVm = new ReturnFromInvoiceViewModel();
-                        break;
-                    case InvoiceType.ReturnTo:
-                        invoiceVm = new ReturnToInvoiceViewModel();
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException();
-                }
+        private bool _isDisposed;
+        private ICommand _showDraftsCommand;
+        /// <summary>Local invoices that are not saved yet. The drafts of the menu are in the database.</summary>
+        public ICommand ShowDraftsCommand { get { return _showDraftsCommand ?? (_showDraftsCommand = new RelayCommand(ShowDrafts)); } }
 
-                invoiceVm.Title = $"AutoSave {invoice.Invoice.InvoiceNumber}";
-                invoiceVm.ReloadAsync(invoice);
-                AddInvoiceDocument(invoiceVm);
+        private void ShowDrafts()
+        {
+            var owner = System.Windows.Application.Current.MainWindow;
+            new InvoiceDraftsWindow(new InvoiceDraftsViewModel(OpenDraft)) { Owner = owner != null && owner.IsVisible ? owner : null }.ShowDialog();
+        }
+
+        /// <returns>null: opened, otherwise why it is not</returns>
+        private string OpenDraft(InvoiceDraft draft)
+        {
+            if (Documents.OfType<InvoiceViewModel>().Any(s => s.Invoice.Id == draft.Content.Invoice.Id)) return "Այս ապրանքագիրն արդեն բաց է։ Նախ փակեք այն։";
+
+            InvoiceViewModel vm;
+            switch ((InvoiceType)draft.Content.Invoice.InvoiceTypeId)
+            {
+                case InvoiceType.PurchaseInvoice:
+                case InvoiceType.ProductOrder:
+                    vm = new PurchaseInvoiceViewModel();
+                    break;
+                case InvoiceType.SaleInvoice:
+                    vm = new SaleInvoiceViewModel();
+                    break;
+                case InvoiceType.MoveInvoice:
+                    vm = new InternalWaybillViewModel();
+                    break;
+                case InvoiceType.InventoryWriteOff:
+                    vm = new InventoryWriteOffViewModel();
+                    break;
+                case InvoiceType.ReturnFrom:
+                    vm = new ReturnFromInvoiceViewModel();
+                    break;
+                case InvoiceType.ReturnTo:
+                    vm = new ReturnToInvoiceViewModel();
+                    break;
+                default:
+                    return "Ապրանքագրի տեսակն անհայտ է։";
             }
+            if (!vm.OpenDraft(draft)) return "Սևագիրն արդեն բաց է։";
+            vm.Title = "Սևագիր";
+            AddInvoiceDocument(vm);
+            return null;
         }
 
         private bool CanViewViewInternalWayBillCommands(ViewInvoicesEnum o)

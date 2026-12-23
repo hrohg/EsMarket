@@ -1,0 +1,19 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Rows of the invoice items. The colour of the alternate rows is here and not in the grid, otherwise it would hide the marks. -->
+    <Style x:Key="InvoiceItemRowStyle" TargetType="{x:Type DataGridRow}">
+        <Style.Triggers>
+            <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                <Setter Property="Background" Value="GhostWhite"/>
+            </Trigger>
+            <DataTrigger Binding="{Binding IsProductDisabled}" Value="True">
+                <Setter Property="Background" Value="#FFFFD9A0"/>
+                <Setter Property="ToolTip" Value="{Binding ProductProblem}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsProductMissing}" Value="True">
+                <Setter Property="Background" Value="#FFFFB3B3"/>
+                <Setter Property="ToolTip" Value="{Binding ProductProblem}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>

@@ -465,13 +465,13 @@ namespace ES.Business.ExcelManager
                     {
                         xlWSh.Cells[nextRowIndex, 2] = nextRowIndex - 12;
                         xlWSh.Cells[nextRowIndex, 2] = invoiceItem.Code;
-                        xlWSh.Cells[nextRowIndex, 3] = invoiceItem.Product.HcdCs;
+                        xlWSh.Cells[nextRowIndex, 3] = invoiceItem.Product?.HcdCs;
                         xlWSh.Cells[nextRowIndex, 4] = invoiceItem.Description;
                         xlWSh.Cells[nextRowIndex, 5] = invoiceItem.Mu;
                         xlWSh.Cells[nextRowIndex, 6] = invoiceItem.Quantity;
-                        xlWSh.Cells[nextRowIndex, 7] = isPrice ? invoiceItem.Product.Price : invoiceItem.Price;
+                        xlWSh.Cells[nextRowIndex, 7] = isPrice ? invoiceItem.Product?.Price : invoiceItem.Price;
                         xlWSh.Cells[nextRowIndex, 8] = invoiceItem.Quantity *
-                                                       (isPrice ? invoiceItem.Product.Price : invoiceItem.Price);
+                                                       (isPrice ? invoiceItem.Product?.Price : invoiceItem.Price);
                         xlWSh.Cells[nextRowIndex, 8] = invoiceItem.Note;
                         var cellRange = xlWSh.Range[xlWSh.Cells[nextRowIndex, 1], xlWSh.Cells[nextRowIndex, 8]];
                         if (nextRowIndex % 2 == 1)
@@ -491,7 +491,7 @@ namespace ES.Business.ExcelManager
                     range.Borders.Weight = XlBorderWeight.xlHairline;
                     range.Borders.Color = Color.Black;
                     xlWSh.Rows[nextRowIndex].Delete(XlDeleteShiftDirection.xlShiftUp);
-                    xlWSh.Cells[nextRowIndex + 1, 6] = invoiceItems.Sum(s => s.Quantity * (isPrice ? s.Product.Price : s.Price));
+                    xlWSh.Cells[nextRowIndex + 1, 6] = invoiceItems.Sum(s => s.Quantity * (isPrice ? s.Product?.Price : s.Price));
                     xlWSh.Cells[nextRowIndex + 4, 6] = invoice.Creator;
                     if (printInvoice) { xlApp.Print(true); xlApp.Dispose(); }
                     xlApp.Show();
@@ -531,9 +531,9 @@ namespace ES.Business.ExcelManager
                         xlWSh.Cells[nextRowIndex, 3] = invoiceItem.Description;
                         xlWSh.Cells[nextRowIndex, 4] = invoiceItem.Mu;
                         xlWSh.Cells[nextRowIndex, 5] = invoiceItem.Quantity;
-                        xlWSh.Cells[nextRowIndex, 6] = isPrice ? invoiceItem.Product.Price : invoiceItem.Price;
+                        xlWSh.Cells[nextRowIndex, 6] = isPrice ? invoiceItem.Product?.Price : invoiceItem.Price;
                         xlWSh.Cells[nextRowIndex, 7] = invoiceItem.Quantity *
-                                                       (isPrice ? invoiceItem.Product.Price : invoiceItem.Price);
+                                                       (isPrice ? invoiceItem.Product?.Price : invoiceItem.Price);
                         xlWSh.Cells[nextRowIndex, 8] = invoiceItem.Note;
                         var cellRange = xlWSh.Range[xlWSh.Cells[nextRowIndex, 1], xlWSh.Cells[nextRowIndex, 8]];
                         if (nextRowIndex % 2 == 1)
@@ -553,7 +553,7 @@ namespace ES.Business.ExcelManager
                     range.Borders.Weight = XlBorderWeight.xlHairline;
                     range.Borders.Color = Color.Black;
                     xlWSh.Rows[nextRowIndex].Delete(XlDeleteShiftDirection.xlShiftUp);
-                    xlWSh.Cells[nextRowIndex + 1, 6] = invoiceItems.Sum(s => s.Quantity * (isPrice ? s.Product.Price : s.Price));
+                    xlWSh.Cells[nextRowIndex + 1, 6] = invoiceItems.Sum(s => s.Quantity * (isPrice ? s.Product?.Price : s.Price));
                     xlWSh.Cells[nextRowIndex + 4, 6] = invoice.Creator;
                     if (isPrint)
                     {

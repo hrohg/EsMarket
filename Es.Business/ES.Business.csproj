@@ -118,6 +118,7 @@
     <Compile Include="Managers\EssManager.cs" />
     <Compile Include="Managers\ExecuteManager.cs" />
     <Compile Include="Managers\ExportManager.cs" />
+    <Compile Include="Managers\InvoiceDraftsManager.cs" />
     <Compile Include="Managers\InvoicesManager.cs" />
     <Compile Include="Managers\PartnersManager.cs" />
     <Compile Include="Helpers\SelectItemsManager.cs" />

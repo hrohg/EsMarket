@@ -289,7 +289,7 @@ namespace UserControls.ViewModels.Invoices
             }
             foreach (var invoiceItem in InvoiceItems)
             {
-                if (invoiceItem.HasDiscount) continue;
+                if (invoiceItem.HasDiscount || invoiceItem.Product == null) continue;
                 invoiceItem.Price = GetProductPrice(invoiceItem.Product);
                 //if (invoiceItem.Discount.HasValue) invoiceItem.Price = Math.Max((invoiceItem.ProductPrice ?? 0) * (1 - invoiceItem.Discount.Value / 100), invoiceItem.Product.ProductDealerPrice);
                 //Do not set a discount, because the price is indicated.
@@ -402,7 +402,7 @@ namespace UserControls.ViewModels.Invoices
 
         private bool CanPrintEcrTicket(object o)
         {
-            return string.IsNullOrEmpty(Invoice.RecipientTaxRegistration) && IsEcrActivated;
+            return string.IsNullOrEmpty(Invoice.RecipientTaxRegistration) && IsEcrActivated && !HasMissingProducts;
         }
 
         private void OnPrintEcrTicket(object o)

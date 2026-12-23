@@ -79,18 +79,7 @@ namespace ES.Common.Helpers
                 new XElement("ProgramPath", program.Location));
             if (root != null && XNode.DeepEquals(root, data)) return;
 
-            // Written aside and then replaced: the file is never half written
-            var copy = string.Format("{0}.{1}.tmp", path, Guid.NewGuid().ToString("N"));
-            try
-            {
-                data.Save(copy);
-                if (File.Exists(path)) File.Replace(copy, path, null);
-                else File.Move(copy, path);
-            }
-            finally
-            {
-                if (File.Exists(copy)) File.Delete(copy);
-            }
+            StorageManager.Write(path, data.Save);
         }
         #endregion External methods
 

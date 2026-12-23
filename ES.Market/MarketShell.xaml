@@ -402,6 +402,7 @@
                             <Image Height="15" Width="15" Source="pack://application:,,,/Shared;component/Images/review.png"></Image>
                         </MenuItem.Icon>
                     </MenuItem>
+                    <MenuItem Header="Չպահպանված ապրանքագրեր" Command="{Binding ShowDraftsCommand}"/>
                     <Separator/>
                     <MenuItem Header="Ծառայություններ" IsEnabled="False"
                               Visibility="{Binding RelativeSource={RelativeSource Self}, Path=IsEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
