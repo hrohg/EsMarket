@@ -12,6 +12,7 @@ namespace ES.Market.Config
         {
             InitializeComponent();
             viewModel.ClosingEvent += (sender, e) => Close();
+            Closed += (sender, e) => viewModel.OnClosed();
             DataContext = viewModel;
         }
     }

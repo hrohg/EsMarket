@@ -7,14 +7,13 @@ namespace ES.Common
     public static class Constants
     {
         public static string EsMarketAppName = "EsMarket";
-        public const string DataServerSettingsDataPath = "Dss";
-        public const string GeneralSettingsDataPath = "Gsd";
-        public const string MemberSettingsDataPath = "Msd";
+        public const string CompanyName = "ESS";
+        /// <summary>Id of the demo member. It is never a member of a database.</summary>
+        public const int DemoMemberId = -100;
 
         public const string ConfigFileExtantion = "conf";
         public const string DataFileExtantion = "dat";
         public const string XmlFileExtantion = "xml";
-        public const string TempInvoiceDataPath = "Msd";
 
         public const string LastLoggedUserName = "LLUNM.dat";
         public static string ShowableColumnsFilePath { get { return "SCols.dat"; } }

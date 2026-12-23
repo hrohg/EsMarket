@@ -32,21 +32,13 @@ namespace ES.Common.Behaviors
 
         private static void OnValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            if (e.OldValue == null)
-            {
-                PasswordBoxBindingBehavior behavior = d as PasswordBoxBindingBehavior;
-                if (behavior != null)
-                {
-                    PasswordBox item = behavior.AssociatedObject as PasswordBox;
-                    if (item == null) return;
+            PasswordBoxBindingBehavior behavior = d as PasswordBoxBindingBehavior;
+            PasswordBox item = behavior != null ? behavior.AssociatedObject : null;
+            if (item == null) return;
 
-                    var value = e.NewValue as string;
-                    if (item.Password != value && value != null)
-                    {
-                        item.Password = value;
-                    }
-                }
-            }
+            // While typing the values are equal: setting the password again would move the caret
+            var value = ((SecureString)e.NewValue).ToUnsecureString();
+            if (item.Password != value) item.Password = value;
         }
 
         private void OnPasswordBoxValueChanged(object sender, RoutedEventArgs e)

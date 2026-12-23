@@ -44,11 +44,16 @@ namespace ES.Business.Helpers
         public bool Save()
         {
             if (string.IsNullOrEmpty(System.IO.Path.GetDirectoryName(Path))) return false;
-            FileStream fs = new FileStream(Path, FileMode.OpenOrCreate);
-            BinaryFormatter formatter = new BinaryFormatter();
+            // Written aside and then replaced: a failed save must not lose the list
+            var copy = string.Format("{0}.{1}.tmp", Path, Guid.NewGuid().ToString("N"));
             try
             {
-                formatter.Serialize(fs, this);
+                using (var fs = new FileStream(copy, FileMode.CreateNew))
+                {
+                    new BinaryFormatter().Serialize(fs, this);
+                }
+                if (File.Exists(Path)) File.Replace(copy, Path, null);
+                else File.Move(copy, Path);
                 return true;
             }
             catch
@@ -57,7 +62,7 @@ namespace ES.Business.Helpers
             }
             finally
             {
-                fs.Close();
+                if (File.Exists(copy)) File.Delete(copy);
             }
         }
         public bool SetDataServer(DataServer dataServer)
@@ -65,6 +70,7 @@ namespace ES.Business.Helpers
             var exServer = DataServers.SingleOrDefault(s => s.Description == dataServer.Description);
             if (exServer != null)
             {
+                exServer.Name = dataServer.Name;
                 exServer.Instance = dataServer.Instance;
                 exServer.Database = dataServer.Database;
                 exServer.Port = dataServer.Port;
@@ -81,22 +87,35 @@ namespace ES.Business.Helpers
         {
             if (File.Exists(Path))
             {
-                FileStream fileStream = new FileStream(Path, FileMode.Open);
-                try
+                // Several copies of the program can read and replace it at the same time
+                using (var fileStream = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
-                    BinaryFormatter serializer = new BinaryFormatter();
-                    return ((DataServerSettings)serializer.Deserialize(fileStream)).DataServers;
-                }
-                catch (Exception)
-                {
-                    return new List<DataServer>();
-                }
-                finally
-                {
-                    fileStream.Close();
+                    try
+                    {
+                        BinaryFormatter serializer = new BinaryFormatter();
+                        return ((DataServerSettings)serializer.Deserialize(fileStream)).DataServers;
+                    }
+                    catch (Exception)
+                    {
+                        KeepDamagedFile();
+                        return new List<DataServer>();
+                    }
                 }
             }
             return new List<DataServer>();
+        }
+        /// <summary>The next registration replaces the file that can not be read, so a copy of it is kept</summary>
+        private static void KeepDamagedFile()
+        {
+            try
+            {
+                var copy = Path + ".damaged";
+                if (!File.Exists(copy)) File.Copy(Path, copy);
+            }
+            catch (Exception)
+            {
+                //Ignore
+            }
         }
         public static bool SetDataServer(List<DataServer> dataServers)
         {

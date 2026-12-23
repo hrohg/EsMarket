@@ -296,6 +296,12 @@ namespace ES.Business.Managers
         }
         public static bool CheckConnection(string connectionString)
         {
+            string error;
+            return CheckConnection(connectionString, out error);
+        }
+        public static bool CheckConnection(string connectionString, out string error)
+        {
+            error = null;
             try
             {
                 using (var db = GetDataContext(connectionString))
@@ -309,12 +315,14 @@ namespace ES.Business.Managers
                     {
                         //MessageBox.Show(ex.ToString(), "Server Connection Error");
                         //MessageManager.OnMessage(ex.InnerException != null && ex.InnerException.InnerException != null ? ex.InnerException.InnerException.Message : ex.InnerException != null ? ex.InnerException.Message : ex.Message);
+                        error = ex.GetBaseException().Message;
                         return false;
                     }
                 }
             }
             catch (Exception ex)
             {
+                error = ex.GetBaseException().Message;
                 return false;
             }
         }

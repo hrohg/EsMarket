@@ -20,9 +20,9 @@ namespace ES.Business.Managers
 {
     public class AnalyseManager
     {
-        private readonly string _activeProductsPath = Path.Combine(PathHelper.GetTempAppPath(), string.Format("ActiveProductsData_{0}.xml", ApplicationManager.Instance.GetMember.Id));
-        private readonly string _analysisProductDataPath = Path.Combine(PathHelper.GetTempAppPath(), string.Format("AnalysisProductData_{0}.xml", ApplicationManager.Instance.GetMember.Id));
-        private readonly string _estimatesProductsDataPath = Path.Combine(PathHelper.GetTempAppPath(), string.Format("EstimatesProductData_{0}.xml", ApplicationManager.Instance.GetMember.Id));
+        private readonly string _activeProductsPath = PathHelper.GetMemberCacheFilePath(ApplicationManager.Instance.GetMember.Id, "ActiveProductsData");
+        private readonly string _analysisProductDataPath = PathHelper.GetMemberCacheFilePath(ApplicationManager.Instance.GetMember.Id, "AnalysisProductData");
+        private readonly string _estimatesProductsDataPath = PathHelper.GetMemberCacheFilePath(ApplicationManager.Instance.GetMember.Id, "EstimatesProductData");
         private static readonly Lazy<AnalyseManager> _lazy = new Lazy<AnalyseManager>(() => new AnalyseManager());
         private readonly object _lockActiveProducts = new object();
         private readonly object _lockAnalisesProducts = new object();

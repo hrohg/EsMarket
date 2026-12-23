@@ -798,8 +798,7 @@ namespace ES.Market.ViewModels
 
         private void OnChangeServerSettings(object o)
         {
-            var server = SelectItemsManager.SelectServers(DataServerSettings.GetDataServers());
-            new ServerConfig(new ServerViewModel(server != null && server.Any() ? server.First() : new DataServer())).Show();
+            new ServerConfig(new ServerViewModel()).Show();
         }
 
         private void OnRemoveServerSettings(object o)

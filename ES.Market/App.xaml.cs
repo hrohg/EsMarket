@@ -1,8 +1,10 @@
 ﻿using System;
 using System.ComponentModel;
 using System.Configuration;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,6 +15,7 @@ using System.Windows.Threading;
 using ES.Business.Helpers;
 using ES.Business.Managers;
 using ES.Common;
+using ES.Common.Enumerations;
 using ES.Common.Helpers;
 using ES.Common.Managers;
 using ES.Common.Models;
@@ -45,17 +48,13 @@ namespace ES.Market
                     return _loginWindow;
                 }
                 _logins = new ObservableMruCollection<string>(GeneralSettings.LoadGeneralSettings().LastLogins, 10);
-                var dataServers = DataServerSettings.GetDataServers();
-                if (!dataServers.Any())
-                {
-                    new ServerConfig(new ServerViewModel(new DataServer())).ShowDialog();
-                }
-                var loginVm = new LoginViewModel(_logins.FirstOrDefault(), _logins.ToList(), DataServerSettings.GetDataServers());
+                var loginVm = new LoginViewModel(_logins.FirstOrDefault(), _logins.ToList());
 
                 loginVm.LoginEvent += OnLogining;
                 loginVm.OnLogin += OnLogin;
                 loginVm.OnClosed += OnClosed;
                 loginVm.OnRemoveUser += OnRemoveUser;
+                loginVm.OnServerSettings += OnServerSettings;
 
                 return _loginWindow = new LoginWindow(loginVm);
             }
@@ -169,7 +168,7 @@ namespace ES.Market
             {
                 //ApplicationManager.Instance.SetDataServer(null);
 
-                OnTryLogin();
+                if (CheckData() && EnsureDataServer()) OnTryLogin();
 
                 if (Application.Current != null) Application.Current.Shutdown();
 
@@ -178,7 +177,154 @@ namespace ES.Market
             {
                 var messageBox = EsExceptionBox.Instance;
                 messageBox.OnException(ex);
+                // The box is hidden, not closed: the process would stay running without a window
+                if (Application.Current != null) Application.Current.Shutdown();
             }
+        }
+
+        /// <summary>
+        /// Checks if this version of the program can work with the local data, and updates the data if the user agrees.
+        /// Nothing is changed without the agreement.
+        /// </summary>
+        /// <returns>False if the program can not continue.</returns>
+        private bool CheckData()
+        {
+            var data = DataVersionManager.Check();
+            var program = Assembly.GetExecutingAssembly();
+            if (data.Compatibility == DataCompatibility.Compatible)
+            {
+                try
+                {
+                    DataVersionManager.Save(program);
+                }
+                catch (Exception ex)
+                {
+                    // Another copy can be writing it now. The data is compatible, so the program can be opened.
+                    MessageManager.OnMessage(ex.Message, MessageTypeEnum.Warning);
+                }
+                AskToDeleteExpiredFiles();
+                return true;
+            }
+
+            var result = false;
+            RunBeforeMainWindow(() =>
+            {
+                var splash = ShowSplash();
+                try
+                {
+                    result = data.Compatibility == DataCompatibility.NewerData ? OnNewerData(splash, data, program) : UpdateData(splash, data, program);
+                }
+                finally
+                {
+                    splash.CloseNow();
+                }
+            });
+            return result;
+        }
+
+        private static bool UpdateData(LoadingWindow splash, DataVersionManager data, Assembly program)
+        {
+            const string update = "Թարմացնել", openPrevious = "Բացել հին տարբերակը", exit = "Փակել";
+            var buttons = data.ProgramPath != null ? new[] { update, openPrevious, exit } : new[] { update, exit };
+            var answer = splash.Ask("Տվյալների թարմացում",
+                string.Format("Այս տարբերակը ({0}) տվյալները պահում է նոր կառուցվածքով, որը համատեղելի չէ նախորդ տարբերակների հետ։\n\n" +
+                              "Թարմացնելուց հետո հին ֆայլերը կպահվեն Temp\\{1} պանակում, իսկ հին տարբերակն այլևս չի տեսնի իր կարգավորումները, մինչև դրանք ձեռքով չվերադարձվեն։\n\n" +
+                              "Եթե հիմա չեք ուզում թարմացնել, փակեք ծրագիրը և շարունակեք աշխատել հին տարբերակով. ոչինչ չի փոխվի։", program.GetName().Version, data.ProgramVersion),
+                buttons);
+            if (answer < 0 || buttons[answer] == exit) return false;
+            if (buttons[answer] == openPrevious)
+            {
+                OpenProgram(data.ProgramPath);
+                return false;
+            }
+            return splash.Run(PreviousDataManager.GetUpdateSteps(data.ProgramVersion, GetServerTypes, () => DataVersionManager.Save(program)));
+        }
+
+        private static bool OnNewerData(LoadingWindow splash, DataVersionManager data, Assembly program)
+        {
+            const string open = "Բացել նոր տարբերակը", exit = "Փակել";
+            var buttons = data.ProgramPath != null ? new[] { open, exit } : new[] { exit };
+            var answer = splash.Ask("Անհամատեղելի տարբերակ",
+                string.Format("Տվյալները թարմացվել են ավելի նոր տարբերակով ({0}), և այս տարբերակը ({1}) չի կարող աշխատել դրանց հետ։\n\nՕգտագործեք ծրագրի նոր տարբերակը։",
+                    data.ProgramVersion, program.GetName().Version), buttons);
+            if (answer >= 0 && buttons[answer] == open) OpenProgram(data.ProgramPath);
+            return false;
+        }
+
+        private static void OpenProgram(string path)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(path) { WorkingDirectory = Path.GetDirectoryName(path) });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(string.Format("Ծրագիրը չհաջողվեց բացել։\n{0}\n{1}", path, ex.Message), "Սխալ", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>Are there registered personal and central servers</summary>
+        private static Tuple<bool, bool> GetServerTypes()
+        {
+            var servers = DataServerSettings.GetDataServers();
+            return Tuple.Create(servers.Any(s => !ApplicationManager.IsCentral(s)), servers.Any(ApplicationManager.IsCentral));
+        }
+
+        /// <summary>The files of the previous versions are deleted only if the user agrees</summary>
+        private static void AskToDeleteExpiredFiles()
+        {
+            const int days = 30;
+            try
+            {
+                foreach (var folder in PreviousDataManager.GetExpiredTempFolders(TimeSpan.FromDays(days)))
+                {
+                    if (MessageBox.Show(string.Format("{0} տարբերակի հին ֆայլերը պահվում են արդեն ավելի քան {1} օր։ Հեռացնե՞լ դրանք ընդմիշտ։\n\n{2}\n\nՀեռացնելուց հետո հին տարբերակին վերադառնալ հնարավոր չի լինի։",
+                        Path.GetFileName(folder), days, folder), "Հին ֆայլեր", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+                    {
+                        PreviousDataManager.DeleteTempFolder(folder);
+                    }
+                    else
+                    {
+                        PreviousDataManager.KeepTempFolder(folder);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // The old files must not prevent the program from opening
+                MessageManager.OnMessage(ex.Message, MessageTypeEnum.Warning);
+            }
+        }
+
+        /// <summary>
+        /// WPF takes the first created window as the main one, so with OnMainWindowClose
+        /// closing a window that is shown before the login would shut the application down.
+        /// </summary>
+        private void RunBeforeMainWindow(Action action)
+        {
+            var shutdownMode = ShutdownMode;
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                MainWindow = null;
+                ShutdownMode = shutdownMode;
+            }
+        }
+
+        /// <summary>
+        /// Asks to register a server when there is none yet.
+        /// </summary>
+        /// <returns>False if there is still no server to log in to.</returns>
+        private bool EnsureDataServer()
+        {
+            if (DataServerSettings.GetDataServers().Any()) return true;
+
+            RunBeforeMainWindow(() => new ServerConfig(new ServerViewModel()).ShowDialog());
+            return DataServerSettings.GetDataServers().Any();
         }
 
         private bool OnTryLogin()
@@ -197,6 +343,7 @@ namespace ES.Market
 
         private void OnLogin(EsUserModel esuser, string login)
         {
+            LoadingWindow splash = null;
             try
             {
                 if (esuser == null)
@@ -205,7 +352,7 @@ namespace ES.Market
                 }
                 else
                 {
-                    ShowSplash();
+                    splash = ShowSplash();
 
                     var generalSettings = GeneralSettings.LoadGeneralSettings();
                     _logins.Add(login);
@@ -215,14 +362,20 @@ namespace ES.Market
                     var members = MembersManager.GetMembersByUser(esuser.UserId);
                     if (members == null || members.Count == 0)
                     {
+                        splash.CloseNow();
                         MessageBox.Show("Դուք ոչ մի համակարգում ընդգրկված չեք։ Ընդգրկվելու համար խնդրում ենք դիմել տնօրինություն կամ ծրագրային համակարգի ադմինիստրացիա։");
                         LoginWindow.ShowDialog();
                     }
                     else
                     {
+                        // The member has to be selected first, the splash must not cover it
+                        if (members.Count > 1) splash.CloseNow();
                         members = UserControls.Helpers.SelectItemsManager.SelectEsMembers(members, false, owner: _loginWindow);
                         if (members.Any())
                         {
+                            if (!splash.IsVisible) splash = ShowSplash();
+                            splash.CloseWhenIdle();
+
                             ApplicationManager.Instance.SetEsMember = members.Single();
                             EsExceptionBox.Instance.Company = new Reporter() { Company = ApplicationManager.Instance.GetMember.Name, User = String.Format("{0} (mobile:{1} mail:{2})", esuser.FullName, esuser.Mobile, esuser.Email) };
 
@@ -240,6 +393,7 @@ namespace ES.Market
             }
             catch (Exception ex)
             {
+                if (splash != null) splash.CloseNow();
                 MessageBox.Show($"Մուտքի ձախողում: Խնդրում ենք կապվել սպասարկման թիմի հետ: {ex.Message}", "Սխալ", MessageBoxButton.OK, MessageBoxImage.Error);
                 Application.Current.Shutdown();
             }
@@ -264,42 +418,21 @@ namespace ES.Market
         }
 
         /// <summary>
-        /// Shows the splash image on the login window's monitor until the application becomes responsive.
+        /// Shows the splash image on the login window's monitor (before the login: on the primary one).
         /// The WPF SplashScreen class is not used, because it always opens on the primary monitor.
         /// </summary>
-        private void ShowSplash()
+        private LoadingWindow ShowSplash()
         {
-            var image = new BitmapImage(new Uri("pack://application:,,,/ES.Market;component/Application.png"));
             Rect screen;
             Matrix fromDevice;
-            var hasScreen = TryGetLoginScreen(out screen, out fromDevice);
+            if (!TryGetLoginScreen(out screen, out fromDevice)) screen = SystemParameters.WorkArea;
 
-            var splash = new Window
-            {
-                WindowStyle = WindowStyle.None,
-                AllowsTransparency = true,
-                Background = Brushes.Transparent,
-                ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = false,
-                ShowActivated = false,
-                IsHitTestVisible = false,
-                Width = image.PixelWidth * fromDevice.M11,
-                Height = image.PixelHeight * fromDevice.M22,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                Content = new Image { Source = image, Stretch = Stretch.Fill }
-            };
-            if (hasScreen)
-            {
-                splash.WindowStartupLocation = WindowStartupLocation.Manual;
-                splash.Left = screen.Left + (screen.Width - splash.Width) / 2;
-                splash.Top = screen.Top + (screen.Height - splash.Height) / 2;
-            }
+            var splash = new LoadingWindow(screen, fromDevice);
             splash.Show();
 
             // Draw it now: the UI thread is busy loading right after this call.
             Dispatcher.Invoke(() => { }, DispatcherPriority.Render);
-            // Runs when the UI thread is free again, i.e. when the next window has been laid out.
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(splash.Close));
+            return splash;
         }
 
         /// <summary>
@@ -322,6 +455,15 @@ namespace ES.Market
             if (window.WindowState != WindowState.Maximized) return;
             window.WindowState = WindowState.Normal;
             window.SourceInitialized += (s, e) => window.WindowState = WindowState.Maximized;
+        }
+
+        private void OnServerSettings()
+        {
+            new ServerConfig(new ServerViewModel())
+            {
+                Owner = LoginWindow,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            }.ShowDialog();
         }
 
         private void OnRemoveUser(string userName)

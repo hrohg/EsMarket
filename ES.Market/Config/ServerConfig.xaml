@@ -3,102 +3,126 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i="http://schemas.microsoft.com/expression/2010/interactivity"
         xmlns:behaviors="clr-namespace:ES.Common.Behaviors;assembly=ES.Common"
-        xmlns:behaviors1="clr-namespace:ES.Login.Behaviors;assembly=ES.Login" 
-        Width="Auto" Height="Auto"
-        Title="Սերվերի կարգաբերում" WindowStyle="SingleBorderWindow" ResizeMode="NoResize" WindowStartupLocation="CenterScreen" SizeToContent="WidthAndHeight">
+        Width="460" SizeToContent="Height"
+        Title="Միացում սերվերին" WindowStyle="SingleBorderWindow" ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Shared;component/Images/Cart.png">
     <Window.Resources>
-
-        <Style x:Key="TextBlockStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Style x:Key="LabelStyle" TargetType="{x:Type TextBlock}">
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="1"/>
+            <Setter Property="Margin" Value="0 0 10 0"/>
         </Style>
-
-        <Style x:Key="NecessaryTextBlockStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Style x:Key="RequiredStyle" TargetType="{x:Type Run}">
             <Setter Property="Foreground" Value="Red"/>
-            <Setter Property="Text" Value="*"/>
             <Setter Property="ToolTip" Value="Դաշտը պարտադիր է լրացման համար"/>
         </Style>
-
-        <Style x:Key="TextBoxStyle" TargetType="{x:Type TextBox}">
-            <Setter Property="Margin" Value="1"/>
-            <Setter Property="Height" Value="20"/>
-            <Setter Property="CaretBrush" Value="LightBlue"/>
-            <Setter Property="Foreground" Value="Blue"/>
+        <Style x:Key="NoteStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0 5"/>
         </Style>
-
-        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Height" Value="18"/>
-            <Setter Property="Margin" Value="1 5 1 0"/>
+        <Style x:Key="InputStyle" TargetType="{x:Type TextBox}">
+            <Setter Property="Margin" Value="0 2"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="FooterButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="MinWidth" Value="90"/>
+            <Setter Property="Padding" Value="8 0"/>
+            <Setter Property="Margin" Value="6 0 0 0"/>
         </Style>
     </Window.Resources>
-    <Grid>
-        <StackPanel>
-            <Grid Width="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=ActualWidth}">
-                <TextBlock Text="Տվյալների բազայի կարգավորում: Խնդրում ենք լրացնել բոլոր պարտադիր դաշտերը:" TextWrapping="Wrap" Margin="5" Width="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=ActualWidth}"/>
-            </Grid>
-            <Grid Margin="20 10 10 5">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="2*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <StackPanel Grid.Column="0" Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <TextBlock  Text="Description:" Style="{StaticResource TextBlockStyle}"/>
-                    <TextBlock Style="{StaticResource NecessaryTextBlockStyle}"/>
-                </StackPanel>
-                <TextBox Grid.Column="1" Grid.Row="0" Text="{Binding DataServer.Description, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TextBoxStyle}"/>
-                <StackPanel Grid.Column="0" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <TextBlock Text="Server name:" Style="{StaticResource TextBlockStyle}"/>
-                    <TextBlock Style="{StaticResource NecessaryTextBlockStyle}"/>
-                </StackPanel>
-                <TextBox Grid.Column="1" Grid.Row="1" Text="{Binding DataServer.Name, UpdateSourceTrigger=PropertyChanged}"  Style="{StaticResource TextBoxStyle}"/>
-                <TextBlock Grid.Column="0" Grid.Row="2" Text="Instance:"  Style="{StaticResource TextBlockStyle}"/>
-                <TextBox Grid.Column="1" Grid.Row="2" Text="{Binding DataServer.Instance}"  Style="{StaticResource TextBoxStyle}"/>
-                <TextBlock Grid.Column="0" Grid.Row="3" Text="Port:"   Style="{StaticResource TextBlockStyle}"/>
-                <TextBox Grid.Column="1" Grid.Row="3" Text="{Binding DataServer.Port}" Width="50" HorizontalAlignment="Left" HorizontalContentAlignment="Right" Style="{StaticResource TextBoxStyle}"/>
-                <StackPanel Grid.Column="0" Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <TextBlock  Text="Datebase:"   Style="{StaticResource TextBlockStyle}"/>
-                    <TextBlock Style="{StaticResource NecessaryTextBlockStyle}"/>
-                </StackPanel>
-                <TextBox Grid.Column="1" Grid.Row="4" Text="{Binding DataServer.Database, UpdateSourceTrigger=PropertyChanged}"  Style="{StaticResource TextBoxStyle}"/>
-                <TextBlock Grid.Column="0" Grid.Row="5" Text="Login:"   Style="{StaticResource TextBlockStyle}"/>
-                <TextBox Grid.Column="1" Grid.Row="5" Text="{Binding DataServer.Login}"  Style="{StaticResource TextBoxStyle}"/>
+    <StackPanel Margin="15">
+        <Grid IsEnabled="{Binding IsIdle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="140"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Միացման տեսակ" Style="{StaticResource LabelStyle}"/>
+            <ComboBox Grid.Column="1" Height="24" ItemsSource="{Binding ConnectionTypes}" DisplayMemberPath="Value"
+                      SelectedValuePath="Key" SelectedValue="{Binding ConnectionType}"/>
+        </Grid>
+        <Separator Margin="0 10"/>
 
-                <TextBlock Grid.Column="0" Grid.Row="6" Text="Password:" Style="{StaticResource TextBlockStyle}" Visibility="{Binding IsShowPassword, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                <TextBox Grid.Column="1" Grid.Row="6" Text="{Binding DataServer.Password}" IsReadOnly="True" Style="{StaticResource TextBoxStyle}" Visibility="{Binding IsShowPassword, Converter={StaticResource BoolToVisibilityConverter}}"/>
-
-                <TextBlock Grid.Column="0" Grid.Row="7" Text="New Password:"   Style="{StaticResource TextBlockStyle}"/>
-                <PasswordBox Grid.Column="1" Grid.Row="7" PasswordChar="*">
-                    <i:Interaction.Behaviors>
-                        <behaviors:PasswordBoxBindingBehavior Password="{Binding SnPassword, Mode=TwoWay}"/>
-                        <behaviors:FocusNextElementBehaviors />
-                    </i:Interaction.Behaviors>
-                </PasswordBox>
-                <TextBlock Grid.Column="0" Grid.Row="8" Text="Repeat New Password:" Style="{StaticResource TextBlockStyle}"/>
-                <PasswordBox Grid.Column="1" Grid.Row="8" PasswordChar="*">
-                    <i:Interaction.Behaviors>
-                        <behaviors:PasswordBoxBindingBehavior Password="{Binding SrPassword, Mode=TwoWay}"/>
-                        <behaviors:FocusNextElementBehaviors />
-                    </i:Interaction.Behaviors>
-                </PasswordBox>
-                <StackPanel Grid.Row="9" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Ok" Command="{Binding OkButtonCommand}"/>
-                    <Button Content="Cancel" Command="{Binding CancelButtonCommand}"/>
-                </StackPanel>
-            </Grid>
+        <!--Central server-->
+        <StackPanel Visibility="{Binding IsCentral, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Style="{StaticResource NoteStyle}"
+                       Text="Միացում կենտրոնական սերվերին՝ API հասցեով և բանալիով։ Այս տարբերակը դեռ հասանելի չէ։"/>
         </StackPanel>
-    </Grid>
+
+        <!--Personal server-->
+        <Grid Visibility="{Binding IsPersonal, Converter={StaticResource BoolToVisibilityConverter}}" IsEnabled="{Binding IsIdle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="140"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Style="{StaticResource LabelStyle}"><Run Text="Անվանում"/><Run Text=" *" Style="{StaticResource RequiredStyle}"/></TextBlock>
+            <ComboBox Grid.Row="0" Grid.Column="1" Height="24" Margin="0 2" IsEditable="True" IsTextSearchEnabled="False"
+                      ItemsSource="{Binding Servers}" DisplayMemberPath="Description" SelectedItem="{Binding SelectedServer}"
+                      Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                      ToolTip="Ընտրեք գրանցված սերվերը կամ մուտքագրեք նորի անվանումը"/>
+
+            <TextBlock Grid.Row="1" Style="{StaticResource LabelStyle}"><Run Text="Սերվերի հասցե"/><Run Text=" *" Style="{StaticResource RequiredStyle}"/></TextBlock>
+            <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource InputStyle}" Text="{Binding DataServer.Name, UpdateSourceTrigger=PropertyChanged}"/>
+
+            <TextBlock Grid.Row="2" Style="{StaticResource LabelStyle}" Text="Instance"/>
+            <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource InputStyle}" Text="{Binding DataServer.Instance}"/>
+
+            <TextBlock Grid.Row="3" Style="{StaticResource LabelStyle}" Text="Պորտ"/>
+            <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource InputStyle}" Width="70" HorizontalAlignment="Left"
+                     Text="{Binding DataServer.Port, TargetNullValue=''}"/>
+
+            <TextBlock Grid.Row="4" Style="{StaticResource LabelStyle}"><Run Text="Տվյալների բազա"/><Run Text=" *" Style="{StaticResource RequiredStyle}"/></TextBlock>
+            <TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource InputStyle}" Text="{Binding DataServer.Database, UpdateSourceTrigger=PropertyChanged}"/>
+
+            <TextBlock Grid.Row="5" Style="{StaticResource LabelStyle}"><Run Text="Մուտքանուն"/><Run Text=" *" Style="{StaticResource RequiredStyle}"/></TextBlock>
+            <TextBox Grid.Row="5" Grid.Column="1" Style="{StaticResource InputStyle}" Text="{Binding DataServer.Login, UpdateSourceTrigger=PropertyChanged}"/>
+
+            <TextBlock Grid.Row="6" Style="{StaticResource LabelStyle}" Text="Գաղտնաբառ"/>
+            <PasswordBox Grid.Row="6" Grid.Column="1" Height="24" Margin="0 2" VerticalContentAlignment="Center">
+                <i:Interaction.Behaviors>
+                    <behaviors:PasswordBoxBindingBehavior Password="{Binding Password, Mode=TwoWay}"/>
+                </i:Interaction.Behaviors>
+            </PasswordBox>
+
+            <TextBlock Grid.Row="7" Style="{StaticResource LabelStyle}" Text="Գրանցված գաղտնաբառ"
+                       TextWrapping="Wrap" Visibility="{Binding IsShowPassword, Converter={StaticResource BoolToVisibilityConverter}}"/>
+            <TextBox Grid.Row="7" Grid.Column="1" Style="{StaticResource InputStyle}" IsReadOnly="True" Text="{Binding DataServer.Password, Mode=OneWay}"
+                     Visibility="{Binding IsShowPassword, Converter={StaticResource BoolToVisibilityConverter}}"/>
+        </Grid>
+
+        <!--Demo-->
+        <StackPanel Visibility="{Binding IsDemo, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Style="{StaticResource NoteStyle}"
+                       Text="Աշխատանք առանց սերվերի և առանց մուտքի. ապրանքների խմբագրում և վաճառք՝ առանց հաստատման։ Այս տարբերակը դեռ հասանելի չէ։"/>
+        </StackPanel>
+
+        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" MinHeight="34" MaxHeight="120" Margin="0 8 0 0">
+            <TextBlock.Style>
+                <Style TargetType="{x:Type TextBlock}">
+                    <Setter Property="Foreground" Value="DarkGreen"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsError}" Value="True">
+                            <Setter Property="Foreground" Value="Red"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <Separator Margin="0 5 0 10"/>
+        <DockPanel LastChildFill="False">
+            <Button DockPanel.Dock="Left" Content="Ստուգել կապը" MinWidth="115" Margin="0" Style="{StaticResource FooterButtonStyle}" Command="{Binding CheckCommand}"/>
+            <Button DockPanel.Dock="Right" Content="Չեղարկել" Style="{StaticResource FooterButtonStyle}" Command="{Binding CancelCommand}" IsCancel="True"/>
+            <Button DockPanel.Dock="Right" Content="Միանալ" Style="{StaticResource FooterButtonStyle}" Command="{Binding ConnectCommand}" IsDefault="True"/>
+        </DockPanel>
+    </StackPanel>
 </Window>

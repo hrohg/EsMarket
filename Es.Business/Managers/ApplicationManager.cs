@@ -124,7 +124,11 @@ namespace ES.Business.Managers
 
         #region External properties
         // todo: refactor IsEsServer property
-        public static bool IsEsServer { get; private set; }
+        public static bool IsEsServer
+        {
+            get { return PathHelper.IsCentralServer; }
+            private set { PathHelper.IsCentralServer = value; }
+        }
         public bool IsActive => IsAppActive();
         #region Settings
         private ApplicationSettingsViewModel _settings;
@@ -320,6 +324,11 @@ namespace ES.Business.Managers
             {
                 lock (_lockLocalDataServer) IsServerLocal = _server != null ? DatabaseManager.CheckConnection(_server.GetLocalConnectionString()) : false;
             });
+        }
+        /// <summary>The central server is known by its description</summary>
+        public static bool IsCentral(DataServer server)
+        {
+            return string.Equals(server.Description, "esserver", StringComparison.OrdinalIgnoreCase);
         }
         private bool CreateConnectionString()
         {

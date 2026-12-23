@@ -13,7 +13,7 @@ namespace UserControls.ViewModels.Invoices
 {
     public class InvoicePaidViewModel : ViewModelBase
     {
-        private string _compensationsFilePath = $"{PathHelper.GetTempAppPath()}\\Compensations_{ApplicationManager.Member.Id}.xml";
+        private string _compensationsFilePath = PathHelper.GetMemberDataFilePath(ApplicationManager.Member.Id, "Compensations");
         private Action<bool> _closeCallback;
         private decimal? paidValue;
 

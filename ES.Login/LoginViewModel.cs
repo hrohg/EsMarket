@@ -29,11 +29,10 @@ namespace ES.Login
         public delegate void Closed(bool isTerminated);
         public event Closed OnClosed;
 
-        #endregion Events
+        public delegate void ServerSettingsDelegate();
+        public event ServerSettingsDelegate OnServerSettings;
 
-        #region Internal properties
-        private List<DataServer> _servers;
-        #endregion Internal properties
+        #endregion Events
 
         #region External properties
         #region Logins
@@ -136,6 +135,21 @@ namespace ES.Login
         public ICommand RemoveLoginCommand { get; }
         public ICommand RemoveCommand { get { return _removeCommand ?? (_removeCommand = new RelayCommand(OnRemove)); } }
 
+        private ICommand _serverSettingsCommand;
+        public ICommand ServerSettingsCommand
+        {
+            get
+            {
+                return _serverSettingsCommand ?? (_serverSettingsCommand = new RelayCommand(() =>
+                {
+                    var handler = OnServerSettings;
+                    if (handler == null) return;
+                    LoginMessage = string.Empty;
+                    handler();
+                }));
+            }
+        }
+
         private ICommand _closeCommand;
         public ICommand CloseCommand
         {
@@ -152,12 +166,11 @@ namespace ES.Login
         #endregion Commands
 
         #region Constructors
-        public LoginViewModel(string login, List<string> logins, List<DataServer> servers)
+        public LoginViewModel(string login, List<string> logins)
         {
             Initialize();
             Login = login;
             Logins = new ObservableCollection<string>(logins);
-            _servers = servers;
 
             RemoveLoginCommand = new RelayCommand<string>(OnRemoveLogin);
         }
@@ -178,7 +191,7 @@ namespace ES.Login
 
             // The login window is hidden by now, but still tells on which monitor to open
             var loginWindow = Application.Current.Windows.OfType<LoginWindow>().FirstOrDefault();
-            var servers = UserControls.Helpers.SelectItemsManager.SelectServers(_servers, loginWindow);
+            var servers = UserControls.Helpers.SelectItemsManager.SelectServers(null, loginWindow);
             if (servers == null) return;
             DataServer dataServer = servers.FirstOrDefault();
             if (dataServer == null) return;

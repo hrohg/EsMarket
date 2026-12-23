@@ -4174,7 +4174,7 @@ namespace ES.Business.Managers
             if (invoice == null) return false;
             try
             {
-                var filePath = PathHelper.GetMemberTempInvoiceFilePath(invoice.Invoice.Id, ApplicationManager.Member.Id);
+                var filePath = PathHelper.GetMemberDraftFilePath(invoice.Invoice.Id, ApplicationManager.Member.Id);
                 return !string.IsNullOrEmpty(filePath) && XmlManager.Save(invoice, filePath);
             }
             catch (Exception)
@@ -4186,7 +4186,7 @@ namespace ES.Business.Managers
 
         //public static void AutoSave(InvoiceModel invoice, List<InvoiceItemsModel> invoiceItems)
         //{
-        //    string filePath = PathHelper.GetMemberTempInvoiceFilePath(invoice.Id, ApplicationManager.Member.Id);
+        //    string filePath = PathHelper.GetMemberDraftFilePath(invoice.Id, ApplicationManager.Member.Id);
         //    if (string.IsNullOrEmpty(filePath)) return;
         //    FileStream fs = new FileStream(filePath, FileMode.OpenOrCreate);
         //    BinaryFormatter formatter = new BinaryFormatter();
@@ -4205,7 +4205,7 @@ namespace ES.Business.Managers
         //}
         public static List<SerializableInvoice> LoadAutosavedInvoices()
         {
-            var tempFilesPath = PathHelper.GetMemberTempInvoicePath(ApplicationManager.Member.Id);
+            var tempFilesPath = PathHelper.GetMemberDraftsPath(ApplicationManager.Member.Id);
             var invoices = new List<SerializableInvoice>();
             if (!string.IsNullOrEmpty(tempFilesPath) && Directory.Exists(tempFilesPath))
             {
@@ -4233,7 +4233,7 @@ namespace ES.Business.Managers
         }
         public static bool RemoveAutoSaveInvoice(Guid id)
         {
-            string filePath = PathHelper.GetMemberTempInvoiceFilePath(id, ApplicationManager.Member.Id);
+            string filePath = PathHelper.GetMemberDraftFilePath(id, ApplicationManager.Member.Id);
             try
             {
                 if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return false;

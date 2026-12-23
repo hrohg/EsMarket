@@ -142,7 +142,10 @@
     <Compile Include="Models\EcrConfig.cs" />
     <Compile Include="Helpers\EventArgs.cs" />
     <Compile Include="Helpers\ObservableMruCollectio.cs" />
+    <Compile Include="Helpers\DataVersionManager.cs" />
+    <Compile Include="Helpers\LoadingStep.cs" />
     <Compile Include="Helpers\PathHelper.cs" />
+    <Compile Include="Helpers\PreviousDataManager.cs" />
     <Compile Include="Helpers\StringHelper.cs" />
     <Compile Include="Managers\XmlManager.cs" />
     <Compile Include="HgConvert.cs" />

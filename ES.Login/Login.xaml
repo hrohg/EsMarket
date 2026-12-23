@@ -93,6 +93,7 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="100,5,30,0" >
                 <Button Content="Մուտք" Width="75" TabIndex="2" Command="{Binding LoginCommand}" IsTabStop="True"/>
                 <Button Content="Թողնել" Width="75" TabIndex="3" Command="{Binding CloseCommand}" IsTabStop="True"/>
+                <Button Content="Սերվեր..." Width="75" TabIndex="4" Command="{Binding ServerSettingsCommand}" IsTabStop="True" ToolTip="Սերվերին միացման կարգաբերում"/>
             </StackPanel>
         </StackPanel>
     </Grid>
