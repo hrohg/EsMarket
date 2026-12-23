@@ -187,11 +187,9 @@ namespace ES.Business.Managers
             if (server != null)
             {
                 var serverCnnectionString = GetServerConnectionString();
+                if (ApplicationManager.IsCentral(server)) return serverCnnectionString;
                 switch (server.Description.ToLower())
                 {
-                    case "esserver":
-                        return serverCnnectionString;
-                        break;
                     case "default":
                         return DefaultConnectionString;
                         break;

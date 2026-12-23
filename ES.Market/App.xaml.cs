@@ -196,13 +196,14 @@ namespace ES.Market
                 try
                 {
                     DataVersionManager.Save(program);
+                    DataServerSettings.ProtectPasswords();
                 }
                 catch (Exception ex)
                 {
                     // Another copy can be writing it now. The data is compatible, so the program can be opened.
                     MessageManager.OnMessage(ex.Message, MessageTypeEnum.Warning);
                 }
-                AskToDeleteExpiredFiles();
+                CleanUpTempData();
                 return true;
             }
 
@@ -219,7 +220,20 @@ namespace ES.Market
                     splash.CloseNow();
                 }
             });
+            if (result) CleanUpTempData();
             return result;
+        }
+
+        /// <summary>In the background: the program does not wait for it</summary>
+        private static void CleanUpTempData()
+        {
+            Task.Run(() => TempDataManager.CleanUp());
+        }
+
+        /// <summary>The previous versions kept the passwords open</summary>
+        private static void ProtectPasswords()
+        {
+            if (!DataServerSettings.ProtectPasswords()) throw new IOException("Սերվերների գաղտնաբառերը չհաջողվեց գաղտնագրել։");
         }
 
         private static bool UpdateData(LoadingWindow splash, DataVersionManager data, Assembly program)
@@ -228,7 +242,7 @@ namespace ES.Market
             var buttons = data.ProgramPath != null ? new[] { update, openPrevious, exit } : new[] { update, exit };
             var answer = splash.Ask("Տվյալների թարմացում",
                 string.Format("Այս տարբերակը ({0}) տվյալները պահում է նոր կառուցվածքով, որը համատեղելի չէ նախորդ տարբերակների հետ։\n\n" +
-                              "Թարմացնելուց հետո հին ֆայլերը կպահվեն Temp\\{1} պանակում, իսկ հին տարբերակն այլևս չի տեսնի իր կարգավորումները, մինչև դրանք ձեռքով չվերադարձվեն։\n\n" +
+                              "Թարմացնելուց հետո հին ֆայլերը մինչև հաջորդ թարմացումը կպահվեն Temp\\{1} պանակում, իսկ հին տարբերակն այլևս չի տեսնի իր կարգավորումները, մինչև դրանք ձեռքով չվերադարձվեն։\n\n" +
                               "Եթե հիմա չեք ուզում թարմացնել, փակեք ծրագիրը և շարունակեք աշխատել հին տարբերակով. ոչինչ չի փոխվի։", program.GetName().Version, data.ProgramVersion),
                 buttons);
             if (answer < 0 || buttons[answer] == exit) return false;
@@ -237,7 +251,7 @@ namespace ES.Market
                 OpenProgram(data.ProgramPath);
                 return false;
             }
-            return splash.Run(PreviousDataManager.GetUpdateSteps(data.ProgramVersion, GetServerTypes, () => DataVersionManager.Save(program)));
+            return splash.Run(PreviousDataManager.GetUpdateSteps(data.ProgramVersion, GetServerTypes, ProtectPasswords, () => DataVersionManager.Save(program)));
         }
 
         private static bool OnNewerData(LoadingWindow splash, DataVersionManager data, Assembly program)
@@ -268,32 +282,6 @@ namespace ES.Market
         {
             var servers = DataServerSettings.GetDataServers();
             return Tuple.Create(servers.Any(s => !ApplicationManager.IsCentral(s)), servers.Any(ApplicationManager.IsCentral));
-        }
-
-        /// <summary>The files of the previous versions are deleted only if the user agrees</summary>
-        private static void AskToDeleteExpiredFiles()
-        {
-            const int days = 30;
-            try
-            {
-                foreach (var folder in PreviousDataManager.GetExpiredTempFolders(TimeSpan.FromDays(days)))
-                {
-                    if (MessageBox.Show(string.Format("{0} տարբերակի հին ֆայլերը պահվում են արդեն ավելի քան {1} օր։ Հեռացնե՞լ դրանք ընդմիշտ։\n\n{2}\n\nՀեռացնելուց հետո հին տարբերակին վերադառնալ հնարավոր չի լինի։",
-                        Path.GetFileName(folder), days, folder), "Հին ֆայլեր", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
-                    {
-                        PreviousDataManager.DeleteTempFolder(folder);
-                    }
-                    else
-                    {
-                        PreviousDataManager.KeepTempFolder(folder);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                // The old files must not prevent the program from opening
-                MessageManager.OnMessage(ex.Message, MessageTypeEnum.Warning);
-            }
         }
 
         /// <summary>

@@ -55,6 +55,10 @@ namespace ES.Common.Models
         #endregion Constructors
 
         #region External properties
+        public DataServer Clone()
+        {
+            return (DataServer)MemberwiseClone();
+        }
         public string GetConnectionString()
         {
             return GenerateConnectionString(Name, Port, Database, Login, Password);

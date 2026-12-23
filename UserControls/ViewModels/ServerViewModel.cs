@@ -131,30 +131,12 @@ namespace UserControls.ViewModels
             Description = server.Description;
             Password = server.Password.ToSecureString();
             // A copy, so that a cancelled or failed edit does not change the registered one
-            DataServer = Copy(server);
-        }
-
-        private static DataServer Copy(DataServer server)
-        {
-            return new DataServer
-            {
-                Description = server.Description,
-                Name = server.Name,
-                Instance = server.Instance,
-                Port = server.Port,
-                Database = server.Database,
-                Login = server.Login,
-                Password = server.Password,
-                ProviderName = server.ProviderName,
-                IntegratedSecurity = server.IntegratedSecurity,
-                PersistSecurityInfo = server.PersistSecurityInfo,
-                MultipleActiveResultSets = server.MultipleActiveResultSets
-            };
+            DataServer = server.Clone();
         }
 
         private DataServer GetEditedServer()
         {
-            var server = Copy(DataServer);
+            var server = DataServer.Clone();
             server.Description = Description.Trim();
             server.Password = Password.ToUnsecureString();
             return server;

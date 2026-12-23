@@ -325,22 +325,22 @@ namespace ES.Business.Managers
                 lock (_lockLocalDataServer) IsServerLocal = _server != null ? DatabaseManager.CheckConnection(_server.GetLocalConnectionString()) : false;
             });
         }
-        /// <summary>The central server is known by its description</summary>
+        /// <summary>
+        /// The central server is registered as "esserver" without a login and a password. With them it is a personal server that has the same name.
+        /// </summary>
+        // todo: ask the server itself when it has the API
         public static bool IsCentral(DataServer server)
         {
-            return string.Equals(server.Description, "esserver", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(server.Description, "esserver", StringComparison.OrdinalIgnoreCase) &&
+                   string.IsNullOrEmpty(server.Login) && string.IsNullOrEmpty(server.Password);
         }
         private bool CreateConnectionString()
         {
             DataServer server = _server;
-            if (server != null)
+            if (server != null && !IsCentral(server))
             {
                 switch (server.Description.ToLower())
                 {
-                    case "esserver":
-                        _connectionString = GetServerConnectionString();
-                        IsEsServer = true;
-                        break;
                     case "default":
                         _connectionString = GetDefaultConnectionString();
                         IsEsServer = false;

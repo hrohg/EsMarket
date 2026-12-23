@@ -14,7 +14,6 @@ namespace ES.Common.Helpers
     /// </summary>
     public static class PreviousDataManager
     {
-        private const string RestoreFileName = "Վերականգնում.txt";
         private static readonly string[] CacheNames = { "ActiveProductsData", "AnalysisProductData", "EstimatesProductData" };
 
         private enum FileKind
@@ -52,17 +51,24 @@ namespace ES.Common.Helpers
 
         /// <param name="previousVersion">Program version the files belong to</param>
         /// <param name="getServerTypes">Which registered servers there are: personal, central. Called after the server list is updated.</param>
+        /// <param name="onServersCopied">Changes the copied server list to the current format</param>
         /// <param name="onUpdated">Marks the data as updated, runs when everything else is done</param>
-        public static List<LoadingStep> GetUpdateSteps(string previousVersion, Func<Tuple<bool, bool>> getServerTypes, Action onUpdated)
+        public static List<LoadingStep> GetUpdateSteps(string previousVersion, Func<Tuple<bool, bool>> getServerTypes, Action onServersCopied, Action onUpdated)
         {
             var files = GetFiles();
             var steps = new List<LoadingStep>();
 
-            foreach (var file in files.Where(s => s.Kind == FileKind.Servers || s.Kind == FileKind.General))
+            foreach (var file in files.Where(s => s.Kind == FileKind.Servers))
             {
-                var item = file;
-                steps.Add(new LoadingStep(item.Kind == FileKind.Servers ? "Սերվերների ցանկ" : "Ընդհանուր կարգավորումներ",
-                    () => Copy(item.Path, item.Kind == FileKind.Servers ? PathHelper.GetDataServerSettingsFilePath() : PathHelper.GetGeneralSettingsFilePath()), true));
+                steps.Add(new LoadingStep("Սերվերների ցանկ", () =>
+                {
+                    Copy(file.Path, PathHelper.GetDataServerSettingsFilePath());
+                    onServersCopied();
+                }, true));
+            }
+            foreach (var file in files.Where(s => s.Kind == FileKind.General))
+            {
+                steps.Add(new LoadingStep("Ընդհանուր կարգավորումներ", () => Copy(file.Path, PathHelper.GetGeneralSettingsFilePath()), true));
             }
             foreach (var group in files.Where(s => s.Kind != FileKind.Servers && s.Kind != FileKind.General).GroupBy(s => s.MemberId).OrderBy(s => s.Key))
             {
@@ -194,9 +200,11 @@ namespace ES.Common.Helpers
 
             // Before the move: whatever happens then, it is known where the files are from
             var text = new StringBuilder();
-            if (!File.Exists(Path.Combine(root, RestoreFileName)))
+            if (!File.Exists(Path.Combine(root, TempDataManager.RestoreFileName)))
             {
                 text.AppendLine(string.Format("ES Market {0} և ավելի հին տարբերակների ֆայլերը։", previousVersion));
+                text.AppendLine();
+                text.AppendLine("Այս պանակը ծրագիրն ինքը կհեռացնի տվյալների հաջորդ թարմացումից հետո։");
                 text.AppendLine();
                 text.AppendLine("Հին տարբերակին վերադառնալու համար.");
                 text.AppendLine("1. Փակեք ծրագրի բոլոր օրինակները։");
@@ -207,7 +215,7 @@ namespace ES.Common.Helpers
             }
             text.AppendLine(DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
             foreach (var item in items) text.AppendLine(string.Format("{0}  ->  {1}", item.Item2, item.Item1.Path));
-            File.AppendAllText(Path.Combine(root, RestoreFileName), text.ToString(), Encoding.UTF8);
+            File.AppendAllText(Path.Combine(root, TempDataManager.RestoreFileName), text.ToString(), Encoding.UTF8);
 
             // All or nothing: if the user gives up, the previous version must find all its files
             var moved = new List<Tuple<string, string>>();
@@ -224,18 +232,40 @@ namespace ES.Common.Helpers
                 {
                     // It can be created again, so it does not stop the update
                     if (item.Item1.Kind == FileKind.Cache) continue;
-                    foreach (var file in moved) MoveBack(file.Item2, file.Item1);
+                    foreach (var file in moved) MoveBack(file.Item2, file.Item1, root);
+                    DeleteEmptyArchive(root);
                     throw;
                 }
             }
         }
 
         /// <summary>One file that can not be put back must not leave the others in Temp. Its place is written in the text file.</summary>
-        private static void MoveBack(string path, string previousPath)
+        private static void MoveBack(string path, string previousPath, string root)
         {
             try
             {
                 File.Move(path, previousPath);
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    // This archive is not deleted later
+                    File.AppendAllText(Path.Combine(root, TempDataManager.NotRestoredFileName), string.Format("{0}  ->  {1}{2}", path, previousPath, Environment.NewLine), Encoding.UTF8);
+                }
+                catch (Exception)
+                {
+                    //Ignore, the others still have to be put back
+                }
+            }
+        }
+
+        /// <summary>After a failed update there is nothing to keep, and the archive must not take the place of the real last one</summary>
+        private static void DeleteEmptyArchive(string root)
+        {
+            try
+            {
+                if (Directory.GetFiles(root, "*", SearchOption.AllDirectories).All(s => Path.GetFileName(s) == TempDataManager.RestoreFileName)) Directory.Delete(root, true);
             }
             catch (Exception)
             {
@@ -273,22 +303,6 @@ namespace ES.Common.Helpers
             }
         }
 
-        /// <summary>Folders of the previous versions that have been kept for long enough</summary>
-        public static List<string> GetExpiredTempFolders(TimeSpan age)
-        {
-            if (!Directory.Exists(PathHelper.TempPath)) return new List<string>();
-            return Directory.GetDirectories(PathHelper.TempPath)
-                .Where(s => File.Exists(Path.Combine(s, RestoreFileName)) && DateTime.UtcNow - File.GetLastWriteTimeUtc(Path.Combine(s, RestoreFileName)) > age).ToList();
-        }
-        /// <summary>The time is counted again from now</summary>
-        public static void KeepTempFolder(string folder)
-        {
-            File.SetLastWriteTimeUtc(Path.Combine(folder, RestoreFileName), DateTime.UtcNow);
-        }
-        public static void DeleteTempFolder(string folder)
-        {
-            Directory.Delete(folder, true);
-        }
         #endregion Temp
     }
 }

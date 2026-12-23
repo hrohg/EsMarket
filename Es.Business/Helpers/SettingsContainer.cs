@@ -37,6 +37,10 @@ namespace ES.Business.Helpers
         {
             DataServers = GetDataServers();
         }
+        private DataServerSettings(List<DataServer> dataServers)
+        {
+            DataServers = dataServers;
+        }
         #endregion Constructors
 
         #region External methods
@@ -50,7 +54,8 @@ namespace ES.Business.Helpers
             {
                 using (var fs = new FileStream(copy, FileMode.CreateNew))
                 {
-                    new BinaryFormatter().Serialize(fs, this);
+                    // The passwords are encrypted only in the file
+                    new BinaryFormatter().Serialize(fs, new DataServerSettings(DataServers.Select(s => ChangePassword(s, PasswordProtector.Protect)).ToList()));
                 }
                 if (File.Exists(Path)) File.Replace(copy, Path, null);
                 else File.Move(copy, Path);
@@ -85,24 +90,42 @@ namespace ES.Business.Helpers
         }
         public static List<DataServer> GetDataServers()
         {
-            if (File.Exists(Path))
+            var servers = Load();
+            return servers != null ? servers.Select(s => ChangePassword(s, PasswordProtector.Unprotect)).ToList() : new List<DataServer>();
+        }
+        /// <summary>
+        /// Encrypts the passwords of a list that was saved by a previous version
+        /// </summary>
+        /// <returns>False if they are still not encrypted</returns>
+        public static bool ProtectPasswords()
+        {
+            var servers = Load();
+            if (servers == null || servers.All(s => string.IsNullOrEmpty(s.Password) || PasswordProtector.IsProtected(s.Password))) return true;
+            return new DataServerSettings().Save();
+        }
+        private static DataServer ChangePassword(DataServer server, Func<string, string> change)
+        {
+            var result = server.Clone();
+            result.Password = change(server.Password);
+            return result;
+        }
+        /// <returns>The servers as they are in the file, null: there is no file or it can not be read</returns>
+        private static List<DataServer> Load()
+        {
+            if (!File.Exists(Path)) return null;
+            // Several copies of the program can read and replace it at the same time
+            using (var fileStream = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                // Several copies of the program can read and replace it at the same time
-                using (var fileStream = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                try
                 {
-                    try
-                    {
-                        BinaryFormatter serializer = new BinaryFormatter();
-                        return ((DataServerSettings)serializer.Deserialize(fileStream)).DataServers;
-                    }
-                    catch (Exception)
-                    {
-                        KeepDamagedFile();
-                        return new List<DataServer>();
-                    }
+                    return ((DataServerSettings)new BinaryFormatter().Deserialize(fileStream)).DataServers;
+                }
+                catch (Exception)
+                {
+                    KeepDamagedFile();
+                    return null;
                 }
             }
-            return new List<DataServer>();
         }
         /// <summary>The next registration replaces the file that can not be read, so a copy of it is kept</summary>
         private static void KeepDamagedFile()
