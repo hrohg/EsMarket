@@ -13,11 +13,13 @@ namespace ES.Common.Helpers
     ///   Config, Data     never deleted
     ///   Drafts           never deleted here: only the user decides to save or to delete them
     ///   Backup           files of the previous version, the last one is kept until the next update
-    ///   Temp             everything in it, 30 days without a change: files that are being written, daily logs
+    ///   Temp             everything in it, 30 days without a change: files that are being written
+    ///   Logs             everything in it, 90 days without a change: daily logs, a folder for each kind
     ///   Cache            90 days without a change, it is created again
     ///   *.damaged        copies of the files that could not be read, 90 days
-    /// A new kind of temporary files needs only a folder in Temp. To keep it longer or shorter add the folder to <see cref="TempAges"/>.
-    /// Outside of Temp and Cache only the files that are recognized are deleted.
+    /// The numbers of days are the default ones, they can be changed in <see cref="StorageSettings"/>.
+    /// A new kind of temporary files or logs needs only a folder in Temp or in Logs.
+    /// Outside of Temp, Logs and Cache only the files that are recognized are deleted.
     /// </summary>
     public static class StorageManager
     {
@@ -28,11 +30,6 @@ namespace ES.Common.Helpers
         internal const string DamagedExtension = ".damaged";
 
         private const string DeletedExtension = ".deleted";
-        private static readonly TimeSpan TempAge = TimeSpan.FromDays(30);
-        /// <summary>Folders of Temp with an age of their own; for the others it is <see cref="TempAge"/></summary>
-        private static readonly Dictionary<string, TimeSpan> TempAges = new Dictionary<string, TimeSpan>(StringComparer.OrdinalIgnoreCase);
-        private static readonly TimeSpan CacheAge = TimeSpan.FromDays(90);
-        private static readonly TimeSpan DamagedAge = TimeSpan.FromDays(90);
         private static readonly Regex EcrLogRegex = new Regex(@"^ecr_\d{8}\.log$", RegexOptions.IgnoreCase);
 
         #region Clean up
@@ -42,23 +39,26 @@ namespace ES.Common.Helpers
         public static void CleanUp()
         {
             Run(DeletePreviousBackups);
-            Run(CleanUpTemp);
-            Run(() => DeleteOldFiles(PathHelper.GetMemberFolders().SelectMany(s => GetFiles(Path.Combine(s, PathHelper.CacheFolderName))), CacheAge));
-            Run(() => DeleteOldFiles(GetFiles(Path.Combine(PathHelper.RootPath, PathHelper.ConfigFolderName)).Where(s => s.EndsWith(DamagedExtension, StringComparison.OrdinalIgnoreCase)), DamagedAge));
+
+            // Better to keep everything than to delete what the user wanted to keep
+            var settings = StorageSettings.Load();
+            if (settings == null) return;
+            Run(() => CleanUpFolder(PathHelper.TempPath, settings.TempDays, settings));
+            Run(() => CleanUpFolder(PathHelper.LogsPath, settings.LogDays, settings));
+            Run(() => DeleteOldFiles(PathHelper.GetMemberFolders().SelectMany(s => GetFiles(Path.Combine(s, PathHelper.CacheFolderName))), settings.CacheDays));
+            Run(() => DeleteOldFiles(GetFiles(Path.Combine(PathHelper.RootPath, PathHelper.ConfigFolderName)).Where(s => s.EndsWith(DamagedExtension, StringComparison.OrdinalIgnoreCase)), settings.DamagedDays));
             // The logs were written there before
-            Run(() => DeleteOldFiles(GetFiles(PathHelper.PreviousEcrLogPath).Where(s => EcrLogRegex.IsMatch(Path.GetFileName(s))), TempAge));
+            Run(() => DeleteOldFiles(GetFiles(PathHelper.PreviousEcrLogPath).Where(s => EcrLogRegex.IsMatch(Path.GetFileName(s))), settings.LogDays));
         }
 
-        private static void CleanUpTemp()
+        /// <summary>A subfolder can have an age of its own, the others have the age of the folder they are in</summary>
+        private static void CleanUpFolder(string folder, int days, StorageSettings settings)
         {
-            DeleteOldFiles(GetFiles(PathHelper.TempPath), TempAge);
-            if (!Directory.Exists(PathHelper.TempPath)) return;
-            foreach (var folder in Directory.GetDirectories(PathHelper.TempPath))
-            {
-                TimeSpan age;
-                if (!TempAges.TryGetValue(Path.GetFileName(folder), out age)) age = TempAge;
-                Run(() => DeleteOldFiles(Directory.GetFiles(folder, "*", SearchOption.AllDirectories), age));
-            }
+            int ownDays;
+            if (settings.FolderDays.TryGetValue(folder.Substring(PathHelper.RootPath.Length + 1), out ownDays)) days = ownDays;
+            DeleteOldFiles(GetFiles(folder), days);
+            if (!Directory.Exists(folder)) return;
+            foreach (var subfolder in Directory.GetDirectories(folder)) Run(() => CleanUpFolder(subfolder, days, settings));
         }
 
         private static void DeletePreviousBackups()
@@ -85,9 +85,9 @@ namespace ES.Common.Helpers
             }
         }
 
-        private static void DeleteOldFiles(IEnumerable<string> files, TimeSpan age)
+        private static void DeleteOldFiles(IEnumerable<string> files, int days)
         {
-            foreach (var file in files.Where(s => DateTime.UtcNow - File.GetLastWriteTimeUtc(s) > age).ToList())
+            foreach (var file in files.Where(s => DateTime.UtcNow - File.GetLastWriteTimeUtc(s) > TimeSpan.FromDays(days)).ToList())
             {
                 Run(() =>
                 {

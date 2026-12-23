@@ -9,13 +9,13 @@ namespace ES.Common.Helpers
 {
     /// <summary>
     /// Local files of the program, in %localappdata%\ESS\EsMarket:
-    ///   Config\                    common for all: Servers.conf, General.conf, Version.xml
+    ///   Config\                    common for all: Servers.conf, General.conf, Version.xml, Storage.xml
     ///   Personal\{member id}\      member of a personal server
     ///   Central\{member id}\       member of the central server
     ///   Demo\                      demo version
     ///   Backup\{program version}\  files of the previous version
     ///   Temp\                      files that can be deleted at any time: the ones that are being written
-    ///   Temp\Logs\                 daily logs: ECR, and what was deleted by StorageManager
+    ///   Logs\                      daily logs, a folder for each kind: ECR, Storage (what was deleted by StorageManager)
     /// Personal, Central and Demo have the same folders:
     ///   Config\   settings
     ///   Data\     data that must not be lost
@@ -56,7 +56,7 @@ namespace ES.Common.Helpers
         }
         internal static string LogsPath
         {
-            get { return Path.Combine(TempPath, LogsFolderName); }
+            get { return Path.Combine(RootPath, LogsFolderName); }
         }
         /// <summary>ECR log files when no other folder is set</summary>
         public static string EcrLogPath
@@ -123,9 +123,13 @@ namespace ES.Common.Helpers
         {
             return GetCommonFilePath("Version", Constants.XmlFileExtantion);
         }
+        internal static string GetStorageSettingsFilePath()
+        {
+            return GetCommonFilePath("Storage", Constants.XmlFileExtantion);
+        }
         internal static string GetStorageLogFilePath()
         {
-            return GetFilePath(LogsPath, string.Format("storage_{0:yyyyMMdd}", DateTime.Today), "log");
+            return GetFilePath(Path.Combine(LogsPath, "Storage"), string.Format("storage_{0:yyyyMMdd}", DateTime.Today), "log");
         }
         #endregion Common files
 

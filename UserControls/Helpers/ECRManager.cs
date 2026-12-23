@@ -56,7 +56,7 @@ namespace UserControls.Helpers
             return new EcrServer(config);
         }
 
-        /// <summary>Folder of the ECR log files when no other folder is set: %localappdata%\ESS\EsMarket\Temp\Logs\ECR</summary>
+        /// <summary>Folder of the ECR log files when no other folder is set: %localappdata%\ESS\EsMarket\Logs\ECR</summary>
         public static string DefaultEcrLogDirectory
         {
             get { return PathHelper.EcrLogPath; }

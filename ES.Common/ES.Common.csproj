@@ -149,6 +149,7 @@
     <Compile Include="Helpers\PathHelper.cs" />
     <Compile Include="Helpers\PreviousDataManager.cs" />
     <Compile Include="Helpers\StorageManager.cs" />
+    <Compile Include="Helpers\StorageSettings.cs" />
     <Compile Include="Helpers\StringHelper.cs" />
     <Compile Include="Managers\XmlManager.cs" />
     <Compile Include="HgConvert.cs" />
